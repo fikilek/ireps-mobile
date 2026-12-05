@@ -54,7 +54,10 @@ import {
   updateSubmissionQueueItem,
 } from "../../../src/utils/submissionQueue";
 import { FORM_TEXT } from "../../../src/theme/formColors";
-import { getFormOptions } from "../../../src/features/meters/formOptions";
+import {
+  anomalyPhotoRequired,
+  getFormOptions,
+} from "../../../src/features/meters/formOptions";
 import { buildTrnId } from "../../../src/features/trns/trnId";
 import { makeBatchedSetFieldValue } from "../../../src/utils/batchedFormikSave";
 
@@ -70,9 +73,35 @@ const EXECUTION_MEDIA_TAGS = [
   "instructionMedia",
   "reconnectionEvidence",
   "reconnectionNoticeDeliveryPhoto",
+  "anomalyPhoto",
   "noAccessPhoto",
   ...FIELD_COMMENT_MEDIA_TAG_LIST,
 ];
+
+const RCN_ANOMALIES = getFormOptions("anomalies");
+
+const RCN_ANOMALY_OPTIONS = RCN_ANOMALIES.map((entry) => ({
+  code: entry.anomaly,
+  label: entry.anomaly,
+}));
+
+const RCN_ANOMALY_DETAIL_OPTIONS = RCN_ANOMALIES.flatMap((entry) =>
+  entry.anomalyDetails.map((detail) => ({
+    code: detail,
+    label: detail,
+    parentCode: entry.anomaly,
+  })),
+);
+
+const RCN_OTHER_ANOMALIES = getFormOptions("other_anomalies");
+
+function normalizeStoredAnomalySelect(selectValue, textValue) {
+  if (selectValue?.code || selectValue?.label) {
+    return selectValue;
+  }
+  const clean = String(textValue || "").trim();
+  return clean ? { code: clean, label: clean, otherText: "" } : { ...EMPTY_SELECT_WITH_OTHER };
+}
 
 function makeEmptySelectWithOther() {
   return { ...EMPTY_SELECT_WITH_OTHER };
@@ -440,6 +469,41 @@ const ReconnectionSchema = object()
       return this.createError({
         path: "media",
         message: "Reconnection Notice Delivery Photo is required",
+      });
+    }
+
+    const anomalies = values?.ast?.anomalies || {};
+    const anomalyText =
+      selectWithOtherToText(anomalies?.anomalySelect) ||
+      String(anomalies?.anomaly || "").trim();
+    const anomalyDetailText =
+      selectWithOtherToText(anomalies?.anomalyDetailSelect) ||
+      String(anomalies?.anomalyDetail || "").trim();
+
+    if (!isSelectWithOtherFilled(anomalies?.anomalySelect) && !anomalyText) {
+      return this.createError({
+        path: "ast.anomalies.anomalySelect",
+        message: "Meter Anomaly is required",
+      });
+    }
+
+    if (
+      !isSelectWithOtherFilled(anomalies?.anomalyDetailSelect) &&
+      !anomalyDetailText
+    ) {
+      return this.createError({
+        path: "ast.anomalies.anomalyDetailSelect",
+        message: "Anomaly Detail is required",
+      });
+    }
+
+    if (
+      anomalyPhotoRequired(anomalyText, anomalyDetailText) &&
+      !hasMediaTag(media, "anomalyPhoto")
+    ) {
+      return this.createError({
+        path: "media",
+        message: "Anomaly photo is required",
       });
     }
 
@@ -1113,7 +1177,25 @@ export default function FormMeterReconnection() {
         },
       },
 
-      ast: values.ast,
+      ast: {
+        ...(values.ast || {}),
+        anomalies: noAccess
+          ? { anomaly: "", anomalyDetail: "", otherAnomalies: [] }
+          : {
+              anomaly:
+                selectWithOtherToText(values?.ast?.anomalies?.anomalySelect) ||
+                String(values?.ast?.anomalies?.anomaly || "").trim(),
+              anomalyDetail:
+                selectWithOtherToText(
+                  values?.ast?.anomalies?.anomalyDetailSelect,
+                ) || String(values?.ast?.anomalies?.anomalyDetail || "").trim(),
+              otherAnomalies: Array.isArray(
+                values?.ast?.anomalies?.otherAnomalies,
+              )
+                ? values.ast.anomalies.otherAnomalies.map((item) => String(item))
+                : [],
+            },
+      },
 
       reconnection: buildBackendReconnectionPayload(values.reconnection, {
         noAccess,
@@ -1320,6 +1402,29 @@ export default function FormMeterReconnection() {
           },
         },
 
+        ast: {
+          ...(editPayload?.ast || {}),
+          anomalies: {
+            anomaly: String(editPayload?.ast?.anomalies?.anomaly || "").trim(),
+            anomalyDetail: String(
+              editPayload?.ast?.anomalies?.anomalyDetail || "",
+            ).trim(),
+            anomalySelect: normalizeStoredAnomalySelect(
+              editPayload?.ast?.anomalies?.anomalySelect,
+              editPayload?.ast?.anomalies?.anomaly,
+            ),
+            anomalyDetailSelect: normalizeStoredAnomalySelect(
+              editPayload?.ast?.anomalies?.anomalyDetailSelect,
+              editPayload?.ast?.anomalies?.anomalyDetail,
+            ),
+            otherAnomalies: Array.isArray(
+              editPayload?.ast?.anomalies?.otherAnomalies,
+            )
+              ? editPayload.ast.anomalies.otherAnomalies
+              : [],
+          },
+        },
+
         fieldComment: {
           text: String(editPayload?.fieldComment?.text || ""),
         },
@@ -1351,6 +1456,13 @@ export default function FormMeterReconnection() {
             type: meter?.type || "NAv",
             category: meter?.category || "NAv",
           },
+        },
+        anomalies: {
+          anomaly: "",
+          anomalyDetail: "",
+          anomalySelect: makeEmptySelectWithOther(),
+          anomalyDetailSelect: makeEmptySelectWithOther(),
+          otherAnomalies: [],
         },
       },
 
@@ -2012,6 +2124,156 @@ export default function FormMeterReconnection() {
                       </View>
                     </Surface>
 
+                    <Surface style={styles.questionCard} elevation={1}>
+                      <View style={styles.questionHeader}>
+                        <Text style={styles.questionTitle}>Meter Anomaly</Text>
+                        <Text style={styles.questionDescription}>
+                          Confirm the meter&apos;s anomaly status at reconnection
+                          (this updates the meter record).
+                        </Text>
+                      </View>
+
+                      <IrepsSelectWithOther
+                        label="Meter Anomaly"
+                        placeholder="Select anomaly"
+                        options={RCN_ANOMALY_OPTIONS}
+                        includeOther={false}
+                        value={values?.ast?.anomalies?.anomalySelect}
+                        onChange={(nextValue) => {
+                          setFieldValue(
+                            "ast.anomalies.anomalySelect",
+                            nextValue,
+                          );
+                          setFieldValue(
+                            "ast.anomalies.anomaly",
+                            selectWithOtherToText(nextValue),
+                          );
+                          setFieldValue(
+                            "ast.anomalies.anomalyDetailSelect",
+                            makeEmptySelectWithOther(),
+                          );
+                          setFieldValue("ast.anomalies.anomalyDetail", "");
+                        }}
+                        errorText={
+                          typeof errors?.ast?.anomalies?.anomalySelect ===
+                          "string"
+                            ? errors.ast.anomalies.anomalySelect
+                            : ""
+                        }
+                      />
+
+                      {(() => {
+                        const selectedAnomaly =
+                          selectWithOtherToText(
+                            values?.ast?.anomalies?.anomalySelect,
+                          ) || String(values?.ast?.anomalies?.anomaly || "").trim();
+                        const detailOptions = RCN_ANOMALY_DETAIL_OPTIONS.filter(
+                          (item) => item.parentCode === selectedAnomaly,
+                        );
+                        const selectedDetail =
+                          selectWithOtherToText(
+                            values?.ast?.anomalies?.anomalyDetailSelect,
+                          ) ||
+                          String(
+                            values?.ast?.anomalies?.anomalyDetail || "",
+                          ).trim();
+
+                        return (
+                          <>
+                            <IrepsSelectWithOther
+                              label="Anomaly Detail"
+                              placeholder={
+                                selectedAnomaly
+                                  ? "Select anomaly detail"
+                                  : "Select anomaly first"
+                              }
+                              options={detailOptions}
+                              includeOther={false}
+                              value={
+                                values?.ast?.anomalies?.anomalyDetailSelect
+                              }
+                              onChange={(nextValue) => {
+                                setFieldValue(
+                                  "ast.anomalies.anomalyDetailSelect",
+                                  nextValue,
+                                );
+                                setFieldValue(
+                                  "ast.anomalies.anomalyDetail",
+                                  selectWithOtherToText(nextValue),
+                                );
+                              }}
+                              errorText={
+                                typeof errors?.ast?.anomalies
+                                  ?.anomalyDetailSelect === "string"
+                                  ? errors.ast.anomalies.anomalyDetailSelect
+                                  : ""
+                              }
+                            />
+
+                            <View style={styles.otherAnomaliesBlock}>
+                              <Text style={styles.otherAnomaliesTitle}>
+                                Other Anomalies
+                              </Text>
+                              {RCN_OTHER_ANOMALIES.map((otherAnomaly) => {
+                                const chosen = Array.isArray(
+                                  values?.ast?.anomalies?.otherAnomalies,
+                                )
+                                  ? values.ast.anomalies.otherAnomalies
+                                  : [];
+                                const isChecked = chosen.includes(otherAnomaly);
+
+                                return (
+                                  <TouchableOpacity
+                                    key={otherAnomaly}
+                                    style={styles.otherAnomalyRow}
+                                    onPress={() =>
+                                      setFieldValue(
+                                        "ast.anomalies.otherAnomalies",
+                                        isChecked
+                                          ? chosen.filter(
+                                              (item) => item !== otherAnomaly,
+                                            )
+                                          : [...chosen, otherAnomaly],
+                                      )
+                                    }
+                                  >
+                                    <MaterialCommunityIcons
+                                      name={
+                                        isChecked
+                                          ? "checkbox-marked"
+                                          : "checkbox-blank-outline"
+                                      }
+                                      size={22}
+                                      color={isChecked ? "#2563eb" : "#94a3b8"}
+                                    />
+                                    <Text style={styles.otherAnomalyLabel}>
+                                      {otherAnomaly}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+
+                            {anomalyPhotoRequired(
+                              selectedAnomaly,
+                              selectedDetail,
+                            ) && (
+                              <View style={styles.questionEvidenceSlot}>
+                                <IrepsMedia
+                                  name="media"
+                                  tag="anomalyPhoto"
+                                  agentName={agentName}
+                                  agentUid={agentUid}
+                                  fallbackGps={fallbackGps}
+                                  required={true}
+                                />
+                              </View>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </Surface>
+
                   </>
 
                 {typeof errors?.media === "string" && (
@@ -2355,6 +2617,30 @@ const styles = StyleSheet.create({
 
   questionEvidenceSlot: {
     marginTop: 10,
+  },
+
+  otherAnomaliesBlock: {
+    marginTop: 10,
+  },
+
+  otherAnomaliesTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: FORM_TEXT,
+    marginBottom: 6,
+  },
+
+  otherAnomalyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 6,
+  },
+
+  otherAnomalyLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: FORM_TEXT,
   },
 
   errorText: {

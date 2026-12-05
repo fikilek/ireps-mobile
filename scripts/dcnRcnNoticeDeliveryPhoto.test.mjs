@@ -31,3 +31,10 @@ test("DCN and RCN No Access validation returns before requiring notice delivery 
   const rcnNoticeIdx = rcnSrc.indexOf('if (!hasMediaTag(media, "reconnectionNoticeDeliveryPhoto"))');
   assert.ok(rcnNaIdx > 0 && rcnNoticeIdx > rcnNaIdx);
 });
+
+test("RCN includes Meter Anomaly selection, Other Anomalies, and conditional anomalyPhoto", () => {
+  assert.match(rcnSrc, /EXECUTION_MEDIA_TAGS\s*=\s*\[[\s\S]*?"anomalyPhoto"/);
+  assert.match(rcnSrc, /anomalyPhotoRequired\(anomalyText, anomalyDetailText\)/);
+  assert.match(rcnSrc, /tag="anomalyPhoto"/);
+  assert.match(rcnSrc, /RCN_OTHER_ANOMALIES/);
+});
