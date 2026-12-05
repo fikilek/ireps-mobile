@@ -69,6 +69,7 @@ const RCN_SUBMIT_TIMEOUT_MS = 15000;
 const EXECUTION_MEDIA_TAGS = [
   "instructionMedia",
   "reconnectionEvidence",
+  "reconnectionNoticeDeliveryPhoto",
   "noAccessPhoto",
   ...FIELD_COMMENT_MEDIA_TAG_LIST,
 ];
@@ -432,6 +433,13 @@ const ReconnectionSchema = object()
       return this.createError({
         path: "media",
         message: "The photo showing the supply is back on is required",
+      });
+    }
+
+    if (!hasMediaTag(media, "reconnectionNoticeDeliveryPhoto")) {
+      return this.createError({
+        path: "media",
+        message: "Reconnection Notice Delivery Photo is required",
       });
     }
 
@@ -1978,6 +1986,30 @@ export default function FormMeterReconnection() {
                           {reconnectionErrors.supplyReconnected.answer}
                         </Text>
                       )}
+                    </Surface>
+
+                    <Surface style={styles.questionCard} elevation={1}>
+                      <View style={styles.questionHeader}>
+                        <Text style={styles.questionTitle}>
+                          Reconnection Notice Delivery Photo
+                        </Text>
+                        <Text style={styles.questionDescription}>
+                          Capture photo evidence of the reconnection notice
+                          being delivered at the premises (for example, placed
+                          in the letterbox).
+                        </Text>
+                      </View>
+
+                      <View style={styles.questionEvidenceSlot}>
+                        <IrepsMedia
+                          name="media"
+                          tag="reconnectionNoticeDeliveryPhoto"
+                          agentName={agentName}
+                          agentUid={agentUid}
+                          fallbackGps={fallbackGps}
+                          required={true}
+                        />
+                      </View>
                     </Surface>
 
                   </>
