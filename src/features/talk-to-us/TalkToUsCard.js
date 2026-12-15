@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  identity: { flex: 1, minWidth: 0, gap: 1 },
+  identity: { flex: 1, minWidth: 0, gap: 4 },
   visitor: { fontSize: 16, fontWeight: "700", color: colors.ink },
   organisation: { fontSize: 12, color: colors.muted },
   reason: {
