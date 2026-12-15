@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+
 const APP_ENV = (process.env.APP_ENV || process.env.EXPO_PUBLIC_APP_ENV || "")
   .trim()
   .toLowerCase();
@@ -51,6 +53,26 @@ if (!variant) {
   );
 }
 
+const firestoreProjects = {
+  dev: "ireps2",
+  test: "ireps-test",
+  live: "ireps-5c3e9",
+};
+const androidFirebasePath = `./firebase/android/${APP_ENV}.json`;
+const talkToUsPushConfigured = Boolean(
+  firestoreProjects[APP_ENV] && existsSync(androidFirebasePath),
+);
+
+if (talkToUsPushConfigured) {
+  const firebase = JSON.parse(readFileSync(androidFirebasePath, "utf8"));
+  const matchesPackage = firebase.client?.some(
+    (client) => client.client_info?.android_client_info?.package_name === variant.androidPackage,
+  );
+  if (firebase.project_info?.project_id !== firestoreProjects[APP_ENV] || !matchesPackage) {
+    throw new Error("[app.config.js] Android Firebase configuration does not match the selected iREPS variant.");
+  }
+}
+
 export default {
   expo: {
     name: variant.name,
@@ -68,6 +90,12 @@ export default {
     },
 
     android: {
+      ...(talkToUsPushConfigured
+        ? {
+            googleServicesFile: androidFirebasePath,
+            runtimeVersion: "sdk54-android-talk-to-us-push-v1",
+          }
+        : {}),
       adaptiveIcon: {
         backgroundColor: variant.adaptiveIconBackground,
         foregroundImage: variant.adaptiveIconForeground,
@@ -100,6 +128,9 @@ export default {
       "expo-audio",
       "expo-camera",
       "expo-web-browser",
+      ...(talkToUsPushConfigured
+        ? [["expo-notifications", { defaultChannel: "talk-to-us" }]]
+        : []),
       [
         "expo-splash-screen",
         {
@@ -148,6 +179,7 @@ export default {
       appEnv: APP_ENV,
       appEnvLabel: variant.label,
       appEnvColor: variant.adaptiveIconBackground,
+      talkToUsPushConfigured,
       googleMapsApiKey: "AIzaSyAxgD1BOhVPXgDAYCK_ZG8Gj6CZPRgiHiw",
       eas: {
         projectId: "bf458047-0b33-4123-8a11-eea44fce56c2",

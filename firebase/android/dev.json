@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "885517634969",
+    "project_id": "ireps2",
+    "storage_bucket": "ireps2.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:885517634969:android:f97a636072b5a5fc45d708",
+        "android_client_info": {
+          "package_name": "com.ireps.mobile.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyClvGSef1O3058etgCFe_rJHGIKiRE_SPw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

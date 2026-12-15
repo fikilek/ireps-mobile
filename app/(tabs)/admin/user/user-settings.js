@@ -1,16 +1,25 @@
 import { useAuth } from "@/src/hooks/useAuth";
+import { firebaseProjectId } from "@/src/firebase";
+import { canOpenTalkToUs } from "@/src/features/talk-to-us/enquiries.mjs";
+import {
+  isTalkToUsPushAvailable,
+  isTalkToUsPushEnabled,
+  setTalkToUsPushEnabled,
+  subscribeTalkToUsPush,
+} from "@/src/features/talk-to-us/pushRegistration";
 import {
   useSetActiveWorkbaseMutation,
   useUpdateProfileMutation,
 } from "@/src/redux/authApi";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Modal,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -20,7 +29,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function UserSettings() {
-  const { profile, activeWorkbase, user } = useAuth();
+  const authState = useAuth();
+  const { profile, activeWorkbase, user } = authState;
   const [updateProfile, { isLoading: isUpdating }] = useUpdateProfileMutation();
   const [setActiveWorkbase, { isLoading: isSwitching }] =
     useSetActiveWorkbaseMutation();
@@ -36,6 +46,32 @@ export default function UserSettings() {
 
   // 🌍 WORKBASE MODAL STATE
   const [wbModalVisible, setWbModalVisible] = useState(false);
+
+  const canManagePush = isTalkToUsPushAvailable && canOpenTalkToUs(authState, firebaseProjectId);
+  const pushEnabled = useSyncExternalStore(
+    subscribeTalkToUsPush,
+    () => isTalkToUsPushEnabled(user?.uid),
+    () => false,
+  );
+  const [updatingPush, setUpdatingPush] = useState(false);
+  const [pushStatus, setPushStatus] = useState("");
+
+  async function handlePushChange(enabled) {
+    setUpdatingPush(true);
+    setPushStatus("");
+    try {
+      const active = await setTalkToUsPushEnabled(user.uid, enabled);
+      if (enabled && !active) {
+        setPushStatus("Allow Talk To Us notifications in Android Settings.");
+      }
+    } catch (error) {
+      setPushStatus(error?.code === "functions/permission-denied"
+        ? "Talk To Us notifications require an account configured to receive alerts."
+        : "Couldn’t update notifications. Try again.");
+    } finally {
+      setUpdatingPush(false);
+    }
+  }
 
   // 💾 SAVE PROFILE
   const handleSaveProfile = async () => {
@@ -87,6 +123,22 @@ export default function UserSettings() {
             )}
           </TouchableOpacity>
         </View>
+        {canManagePush ? (
+          <View style={styles.section}>
+            <View style={styles.card}>
+              <View style={styles.pushRow}>
+                <Text style={styles.rowLabel}>Talk To Us notifications</Text>
+                <Switch
+                  accessibilityLabel="Talk To Us notifications"
+                  disabled={updatingPush}
+                  onValueChange={handlePushChange}
+                  value={pushEnabled}
+                />
+              </View>
+              {pushStatus ? <Text accessibilityLiveRegion="polite" style={styles.pushNote}>{pushStatus}</Text> : null}
+            </View>
+          </View>
+        ) : null}
 
         {/* 👤 PROFILE SECTION */}
         <View style={styles.section}>
@@ -297,6 +349,8 @@ const styles = StyleSheet.create({
   },
   rowLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
   rowLabel: { fontSize: 14, fontWeight: "700", color: "#334155" },
+  pushRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 12 },
+  pushNote: { color: "#475569", paddingHorizontal: 12, paddingBottom: 12 },
   rowValue: { fontSize: 13, color: "#64748b", fontWeight: "600" },
   input: {
     flex: 1,

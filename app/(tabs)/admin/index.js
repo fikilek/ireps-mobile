@@ -1,3 +1,5 @@
+import { firebaseProjectId } from "@/src/firebase";
+import { canOpenTalkToUs, TALK_TO_US_LIST_HREF } from "@/src/features/talk-to-us/enquiries.mjs";
 import { useAuth } from "@/src/hooks/useAuth";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -31,7 +33,8 @@ function Card({ title, subtitle, onPress, disabled }) {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const { isSPU, isADM, isMNG, isSPV, isFWR } = useAuth();
+  const authState = useAuth();
+  const { isSPU, isADM, isMNG, isSPV, isFWR } = authState;
 
   const fieldWorkorderActor = isSPV || isFWR;
 
@@ -184,6 +187,17 @@ export default function AdminDashboard() {
                 "/(tabs)/admin/storage/informal-erf-submission-queue",
               )
             }
+          />
+        </Section>
+      )}
+
+      {canOpenTalkToUs(authState, firebaseProjectId) && (
+        <Section title="Sales">
+          <Card
+            title="Talk To Us"
+            subtitle="View website enquiries"
+            disabled={isNavigating}
+            onPress={() => handleNavigate(TALK_TO_US_LIST_HREF)}
           />
         </Section>
       )}

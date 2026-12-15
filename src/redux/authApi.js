@@ -30,6 +30,7 @@ import {
   stopFwrLocationMonitoringAndMarkSignedOut,
 } from "../services/fwr-monitoring/fwrLocationService";
 import { resetAuthenticatedApiStates } from "./logoutCleanup";
+import { revokeTalkToUsPushBeforeSignOut } from "../features/talk-to-us/pushRegistration";
 // import { geoApi } from "./geoApi";
 
 function tsToMs(ts) {
@@ -315,6 +316,8 @@ export const authApi = createApi({
               errorCount: monitoringStopResult?.errors?.length || 0,
             });
           }
+
+          await revokeTalkToUsPushBeforeSignOut(auth.currentUser?.uid);
 
           // 2) Stop protected screens/providers while Firebase Auth is valid.
           dispatch(

@@ -13,6 +13,7 @@ import { irepsPaperTheme } from "../src/theme/formColors";
 import { InstallationProvider } from "../src/context/InstallationContext";
 import { MapProvider } from "../src/context/MapContext";
 import { WarehouseProvider } from "../src/context/WarehouseContext";
+import TalkToUsPushCoordinator from "../src/features/talk-to-us/TalkToUsPushCoordinator";
 import { auth } from "../src/firebase";
 import { useAuth } from "../src/hooks/useAuth";
 import AuthBootstrap from "../src/navigation/AuthBootstrap";
@@ -256,6 +257,7 @@ export default function RootLayout() {
                       <MeterDiscoveryQueueSyncCoordinator />
                       <AuthGate />
                       <SessionSlot />
+                      <TalkToUsPushCoordinator />
                     </InstallationProvider>
                   </DiscoveryProvider>
                 </SafeAreaProvider>

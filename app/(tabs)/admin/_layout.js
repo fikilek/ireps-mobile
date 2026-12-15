@@ -34,6 +34,10 @@ export default function AdminLayout() {
         options={{ title: "Storage", headerShown: false }}
       />
       <Stack.Screen
+        name="talk-to-us"
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
         name="user"
         options={{ title: "User", headerShown: true }}
       />
