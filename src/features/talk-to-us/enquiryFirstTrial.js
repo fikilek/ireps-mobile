@@ -1,7 +1,7 @@
 import { firebaseEnvironment } from "@/src/firebase";
 import { writeTiming } from "./enquiryTiming";
 
-const screenEntryTimeoutMs = 20_000;
+const screenEntryTimeoutMs = 60_000;
 const firstSnapshotTimeoutMs = 90_000;
 const subscribers = new Set();
 let phase = firebaseEnvironment === "dev" ? "idle" : "released";
