@@ -14,22 +14,30 @@ export function useTalkToUsAccess() {
   };
 }
 
-export function useEnquirySnapshot(reference) {
+export function useEnquirySnapshot(reference, timing) {
   const [result, setResult] = useState({ snapshot: null, error: false });
 
   useEffect(() => {
     let authorised = false;
+    timing?.mark("listener attached");
     // Wait for server authorisation before displaying any locally cached enquiry.
     return onSnapshot(
       reference,
       { includeMetadataChanges: true },
       (snapshot) => {
+        if (!authorised && timing) {
+          const event = snapshot.metadata.fromCache ? "first cached snapshot" : "first server snapshot";
+          timing.mark(event, { records: snapshot.size });
+        }
         authorised ||= !snapshot.metadata.fromCache;
         if (authorised) setResult({ snapshot, error: false });
       },
-      () => setResult({ snapshot: null, error: true }),
+      (error) => {
+        timing?.listenerError(error);
+        setResult({ snapshot: null, error: true });
+      },
     );
-  }, [reference]);
+  }, [reference, timing]);
 
   return result;
 }

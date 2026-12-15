@@ -9,6 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { REHYDRATE } from "redux-persist";
+import { traceWardSnapshot } from "../features/talk-to-us/enquiryTiming";
 import { db } from "../firebase";
 
 function sortTrnsByUpdatedAtDesc(list) {
@@ -384,7 +385,7 @@ export const trnsApi = createApi({
 
           unsubscribe = onSnapshot(
             q,
-            (snapshot) => {
+            traceWardSnapshot("ward TRNs", (snapshot) => {
               updateCachedData(() => {
                 const next = snapshot.docs.map((docSnap) => ({
                   id: docSnap.id,
@@ -393,7 +394,7 @@ export const trnsApi = createApi({
                 sortTrnsByUpdatedAtDesc(next);
                 return next;
               });
-            },
+            }),
             (error) => {
               console.error("❌ [TRN_WARD_SNAPSHOT_ERROR]:", error);
             },
