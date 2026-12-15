@@ -5,6 +5,7 @@ import {
   enquiryContents,
   formatEnquiryReceipt,
   isTalkToUsEnquiryId,
+  searchEnquiries,
   talkToUsReasonLabel,
 } from "./enquiries.mjs";
 
@@ -55,9 +56,25 @@ test("receipt time keeps the SAST day boundary", () => {
 
 test("cards identify attachments independently without opening the enquiry", () => {
   assert.deepEqual(enquiryContents({}), ["Contact only"]);
+  assert.deepEqual(enquiryContents({ message: "  " }), ["Contact only"]);
   assert.deepEqual(enquiryContents({ message: "A question" }), ["Message"]);
   assert.deepEqual(enquiryContents({ voiceClip: {} }), ["Voice clip"]);
   assert.deepEqual(enquiryContents({ message: "A question", voiceClip: {} }), ["Message", "Voice clip"]);
   assert.equal(talkToUsReasonLabel("partnership"), "Explore a business partnership");
   assert.equal(talkToUsReasonLabel("constructor"), "Enquiry");
+});
+
+test("enquiry search keeps stream order and matches only name, organisation or document ID", () => {
+  const enquiries = [
+    { enquiryId: "New01", name: "Naledi", surname: "Mokoena", organisation: "Town Council" },
+    { enquiryId: "Old02", name: "Johan", organisation: "District Council", message: "Mokoena" },
+    { enquiryId: "Old03", surname: "Singh", email: "council@example.com" },
+  ];
+
+  assert.deepEqual(searchEnquiries(enquiries, "  naLEDI   Mokoena   "), [enquiries[0]]);
+  assert.deepEqual(searchEnquiries(enquiries, "Council"), enquiries.slice(0, 2));
+  assert.deepEqual(searchEnquiries(enquiries, "oLd03"), [enquiries[2]]);
+  assert.deepEqual(searchEnquiries(enquiries, "Singh"), [enquiries[2]]);
+  assert.deepEqual(searchEnquiries(enquiries, "example.com"), []);
+  assert.equal(searchEnquiries(enquiries, "  "), enquiries);
 });

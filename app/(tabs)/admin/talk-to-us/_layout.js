@@ -14,7 +14,7 @@ export default function TalkToUsLayout() {
         contentStyle: { backgroundColor: "#F8FAFC" },
       }}
     >
-      <Stack.Screen name="index" options={{ title: "Talk To Us" }} />
+      <Stack.Screen name="index" options={{ title: "Talk To Us", headerTitleAlign: "left" }} />
       <Stack.Screen name="[enquiryId]" options={{ title: "Enquiry", gestureEnabled: false }} />
     </Stack>
   );

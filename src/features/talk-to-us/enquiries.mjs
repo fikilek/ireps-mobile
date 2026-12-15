@@ -44,6 +44,20 @@ export function talkToUsReasonLabel(reasonCode) {
   return reasonLabels.get(reasonCode) ?? "Enquiry";
 }
 
+function normalizeSearchText(value) {
+  return String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function searchEnquiries(enquiries, searchText) {
+  const term = normalizeSearchText(searchText);
+  if (!term) return enquiries;
+
+  return enquiries.filter(({ name, surname, organisation, enquiryId }) =>
+    [[name, surname].filter(Boolean).join(" "), organisation, enquiryId]
+      .some((value) => normalizeSearchText(value).includes(term)),
+  );
+}
+
 export function formatEnquiryReceipt(receivedAt) {
   if (receivedAt == null) return "Receipt time unavailable";
   const date = typeof receivedAt.toDate === "function"
@@ -56,7 +70,7 @@ export function formatEnquiryReceipt(receivedAt) {
 
 export function enquiryContents({ message, voiceClip }) {
   const contents = [];
-  if (message) contents.push("Message");
+  if (message?.trim()) contents.push("Message");
   if (voiceClip) contents.push("Voice clip");
   return contents.length ? contents : ["Contact only"];
 }
