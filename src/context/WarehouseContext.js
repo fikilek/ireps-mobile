@@ -1,7 +1,14 @@
 // src/context/WarehouseContext.js
 
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { firebaseProjectId } from "../firebase";
+import { canOpenTalkToUs } from "../features/talk-to-us/enquiries.mjs";
+import {
+  getWardStreamHold,
+  holdWardStreamsForFirstEnquiry,
+  subscribeToWardStreamHold,
+} from "../features/talk-to-us/enquiryFirstTrial";
 import { withoutDeletedWork } from "../features/trns/deletedWork";
-import { createContext, useContext, useMemo } from "react";
 import { useGeo } from "./GeoContext";
 import { useAuth } from "../hooks/useAuth";
 
@@ -23,7 +30,8 @@ import {
 export const WarehouseContext = createContext(null);
 
 export const WarehouseProvider = ({ children }) => {
-  const { isAuthenticated, logoutInProgress } = useAuth();
+  const authState = useAuth();
+  const { isAuthenticated, logoutInProgress } = authState;
   const sessionActive = isAuthenticated && !logoutInProgress;
   const { geoState } = useGeo();
   const { selectedLm, selectedWard } = geoState || {};
@@ -68,29 +76,40 @@ export const WarehouseProvider = ({ children }) => {
   const activeWard = selectedWardIsValid ? selectedWard : null;
   const wardPcode = activeWard?.pcode || activeWard?.id || null;
   const scopeReady = !!lmPcode && !!wardPcode;
+  const trialPending = useSyncExternalStore(
+    subscribeToWardStreamHold,
+    getWardStreamHold,
+    getWardStreamHold,
+  );
+  const holdWardStreams =
+    trialPending && sessionActive && scopeReady && canOpenTalkToUs(authState, firebaseProjectId);
+  useEffect(() => {
+    if (holdWardStreams) return holdWardStreamsForFirstEnquiry();
+  }, [holdWardStreams]);
+  const skipWardStreams = !sessionActive || !scopeReady || holdWardStreams;
 
   const { data: wardErfs, isLoading: erfsLoading } =
     useGetErfsByLmPcodeWardPcodeQuery(
       { lmPcode, wardPcode },
-      { skip: !sessionActive || !lmPcode || !wardPcode },
+      { skip: skipWardStreams },
     );
 
   const { data: wardPrems = [], isLoading: premsLoading } =
     useGetPremisesByLmPcodeWardPcodeQuery(
       { lmPcode, wardPcode },
-      { skip: !sessionActive || !lmPcode || !wardPcode },
+      { skip: skipWardStreams },
     );
 
   const { data: cloudMeters = [], isLoading: metersLoading } =
     useGetAstsByLmPcodeWardPcodeQuery(
       { lmPcode, wardPcode },
-      { skip: !sessionActive || !lmPcode || !wardPcode },
+      { skip: skipWardStreams },
     );
 
   const { data: cloudTrns = [], isLoading: trnsLoading } =
     useGetTrnsByLmPcodeWardPcodeQuery(
       { lmPcode, wardPcode },
-      { skip: !sessionActive || !lmPcode || !wardPcode },
+      { skip: skipWardStreams },
     );
 
   const expectedPackKey =
@@ -301,6 +320,7 @@ export const WarehouseProvider = ({ children }) => {
 
   const loading =
     (!!lmPcode && wardsLoading) ||
+    holdWardStreams ||
     (scopeReady && erfsLoading) ||
     (scopeReady && premsLoading) ||
     (scopeReady && metersLoading) ||

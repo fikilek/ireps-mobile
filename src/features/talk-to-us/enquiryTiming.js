@@ -13,7 +13,7 @@ const firestoreCodes = new Set([
 ]);
 let enquiryLoad = 0;
 
-function writeTiming(source, event, fields = {}) {
+export function writeTiming(source, event, fields = {}) {
   const startupMs = Math.round(performance.now() - startupTime);
   console.info(`[Talk To Us timing] +${startupMs}ms ${source} ${event} ${JSON.stringify(fields)}`);
 }

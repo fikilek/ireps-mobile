@@ -8,6 +8,7 @@ import {
   filterEnquiries,
 } from "@/src/features/talk-to-us/enquiryFilters.mjs";
 import { useEnquirySnapshot, useTalkToUsAccess } from "@/src/features/talk-to-us/enquirySnapshots";
+import { endEnquiryFirstTrialOnBlur } from "@/src/features/talk-to-us/enquiryFirstTrial";
 import { createEnquiryTiming } from "@/src/features/talk-to-us/enquiryTiming";
 import { EnquiryNotice } from "@/src/features/talk-to-us/EnquiryNotice";
 import { TalkToUsCard } from "@/src/features/talk-to-us/TalkToUsCard";
@@ -31,6 +32,9 @@ function EnquiryList({ timing }) {
     [],
   );
   const { snapshot, error } = useEnquirySnapshot(reference, timing);
+  useEffect(() => {
+    if (!focused) endEnquiryFirstTrialOnBlur();
+  }, [focused]);
   useEffect(() => {
     if (snapshot) timing?.finish("list committed", { records: snapshot.size });
   }, [snapshot, timing]);
