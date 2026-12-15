@@ -71,6 +71,15 @@ for (const [screen, { file, base }] of Object.entries(headers)) {
   });
 }
 
+test("Talk To Us uses the shared count strip under its title-row controls", () => {
+  const source = read("../../../app/(tabs)/admin/talk-to-us/index.js");
+
+  assert.match(source, /<FilterHeaderBase\s+totalCount=\{enquiries\.length\}\s+filteredCount=\{filtered\.length\}/);
+  assert.match(source, /showSearchButton=\{false\}/);
+  assert.match(source, /showFilterButton=\{false\}/);
+  assert.match(source, /<FilterSearchOverlay\b/);
+});
+
 test("Erfs searches the erf number only, never the erf id", () => {
   const source = read("../erfs/erfsScreen.js");
 

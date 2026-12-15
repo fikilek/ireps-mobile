@@ -1,4 +1,5 @@
 import { db } from "@/src/firebase";
+import { FilterHeaderBase } from "@/src/features/filters/FilterHeaderBase";
 import { FilterSearchOverlay } from "@/src/features/filters/FilterSearchOverlay";
 import { TALK_TO_US_COLLECTION, TALK_TO_US_DETAIL_HREF, searchEnquiries } from "@/src/features/talk-to-us/enquiries.mjs";
 import {
@@ -52,7 +53,8 @@ function EnquiryList() {
   }
 
   const showList = Boolean(snapshot) && !error;
-  const emptyLabel = filterCount || searchText.trim()
+  const isFiltering = filterCount > 0 || Boolean(searchText.trim());
+  const emptyLabel = isFiltering
     ? "No enquiries match your search or filters."
     : "No enquiries yet.";
 
@@ -84,6 +86,16 @@ function EnquiryList() {
           ) : undefined,
         }}
       />
+      {showList && (
+        <FilterHeaderBase
+          totalCount={enquiries.length}
+          filteredCount={filtered.length}
+          isFiltering={isFiltering}
+          showSearchButton={false}
+          showStatsButton={false}
+          showFilterButton={false}
+        />
+      )}
       {showList && (
         <FlatList
           contentContainerStyle={[styles.list, searchOpen && styles.listWithSearch]}
