@@ -2,6 +2,31 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Badge } from "react-native-paper";
 
+export function FilterCountPods({
+  totalLabel = "TOTAL",
+  filteredLabel = "FILTERED",
+  totalCount = 0,
+  filteredCount = 0,
+  isFiltering = false,
+  compact = false,
+}) {
+  return (
+    <View style={[styles.countPods, compact && styles.compactCountPods]}>
+      <View style={styles.statPod}>
+        <Text style={styles.statLabel}>{totalLabel}</Text>
+        <Text style={styles.statValue}>{Number(totalCount || 0)}</Text>
+      </View>
+
+      <View style={styles.podDivider} />
+
+      <View style={styles.statPod}>
+        <Text style={[styles.statLabel, isFiltering && styles.activeText]}>{filteredLabel}</Text>
+        <Text style={[styles.statValue, isFiltering && styles.activeText]}>{Number(filteredCount || 0)}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function FilterHeaderBase({
   totalLabel = "TOTAL",
   filteredLabel = "FILTERED",
@@ -28,8 +53,6 @@ export function FilterHeaderBase({
   isFailedActive = false,
   compactSearch = false,
 }) {
-  const safeTotalCount = Number(totalCount || 0);
-  const safeFilteredCount = Number(filteredCount || 0);
   const safeFilterCount = Number(filterCount || 0);
 
   const isSearchCompact =
@@ -47,21 +70,13 @@ export function FilterHeaderBase({
             styles.leftSectionOnly,
         ]}
       >
-        <View style={styles.statPod}>
-          <Text style={styles.statLabel}>{totalLabel}</Text>
-          <Text style={styles.statValue}>{safeTotalCount}</Text>
-        </View>
-
-        <View style={styles.podDivider} />
-
-        <View style={styles.statPod}>
-          <Text style={[styles.statLabel, isFiltering && styles.activeText]}>
-            {filteredLabel}
-          </Text>
-          <Text style={[styles.statValue, isFiltering && styles.activeText]}>
-            {safeFilteredCount}
-          </Text>
-        </View>
+        <FilterCountPods
+          totalLabel={totalLabel}
+          filteredLabel={filteredLabel}
+          totalCount={totalCount}
+          filteredCount={filteredCount}
+          isFiltering={isFiltering}
+        />
 
         {showSearchButton && !showSearch && (
           <>
@@ -228,6 +243,19 @@ const styles = StyleSheet.create({
 
   leftSectionOnly: {
     marginRight: 0,
+  },
+
+  countPods: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+
+  compactCountPods: {
+    paddingVertical: 2,
+    backgroundColor: "#f8fafc",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
   },
 
   statPod: {

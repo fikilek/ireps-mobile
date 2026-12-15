@@ -71,12 +71,13 @@ for (const [screen, { file, base }] of Object.entries(headers)) {
   });
 }
 
-test("Talk To Us uses the shared count strip under its title-row controls", () => {
+test("Talk To Us puts the shared counts before Search and Filters in the header", () => {
   const source = read("../../../app/(tabs)/admin/talk-to-us/index.js");
+  const header = source.split("headerRight:")[1].split(") : undefined")[0];
 
-  assert.match(source, /<FilterHeaderBase\s+totalCount=\{enquiries\.length\}\s+filteredCount=\{filtered\.length\}/);
-  assert.match(source, /showSearchButton=\{false\}/);
-  assert.match(source, /showFilterButton=\{false\}/);
+  assert.match(header, /<FilterCountPods\s+totalCount=\{enquiries\.length\}\s+filteredCount=\{filtered\.length\}/);
+  assert.match(header, /<FilterCountPods\b[\s\S]*name="magnify"[\s\S]*name="filter-variant"/);
+  assert.equal(source.match(/<FilterCountPods\b/g)?.length, 1);
   assert.match(source, /<FilterSearchOverlay\b/);
 });
 

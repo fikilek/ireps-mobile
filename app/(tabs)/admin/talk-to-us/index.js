@@ -1,5 +1,5 @@
 import { db } from "@/src/firebase";
-import { FilterHeaderBase } from "@/src/features/filters/FilterHeaderBase";
+import { FilterCountPods } from "@/src/features/filters/FilterHeaderBase";
 import { FilterSearchOverlay } from "@/src/features/filters/FilterSearchOverlay";
 import { TALK_TO_US_COLLECTION, TALK_TO_US_DETAIL_HREF, searchEnquiries } from "@/src/features/talk-to-us/enquiries.mjs";
 import {
@@ -64,6 +64,12 @@ function EnquiryList() {
         options={{
           headerRight: showList ? () => (
             <View style={styles.headerActions}>
+              <FilterCountPods
+                totalCount={enquiries.length}
+                filteredCount={filtered.length}
+                isFiltering={isFiltering}
+                compact
+              />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Search enquiries"
@@ -86,16 +92,6 @@ function EnquiryList() {
           ) : undefined,
         }}
       />
-      {showList && (
-        <FilterHeaderBase
-          totalCount={enquiries.length}
-          filteredCount={filtered.length}
-          isFiltering={isFiltering}
-          showSearchButton={false}
-          showStatsButton={false}
-          showFilterButton={false}
-        />
-      )}
       {showList && (
         <FlatList
           contentContainerStyle={[styles.list, searchOpen && styles.listWithSearch]}
@@ -145,7 +141,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   list: { padding: 12, gap: 10 },
   listWithSearch: { paddingBottom: 92 },
-  headerActions: { flexDirection: "row" },
+  headerActions: { flexDirection: "row", alignItems: "center" },
   headerButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   filterCount: {
     position: "absolute",
