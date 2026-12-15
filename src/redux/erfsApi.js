@@ -9,7 +9,6 @@ import {
 } from "firebase/firestore";
 
 import { REHYDRATE } from "redux-persist";
-import { traceWardSnapshot } from "../features/talk-to-us/enquiryTiming";
 import { db } from "../firebase";
 import { fsError, fsLog } from "./firestoreLogger";
 import { authApi } from "./authApi";
@@ -489,7 +488,7 @@ export const erfsApi = createApi({
 
           unsubscribe = onSnapshot(
             q,
-            traceWardSnapshot("ward ERFs", (snap) => {
+            (snap) => {
               // ✅ FIRST SNAPSHOT = full authoritative rebuild
               if (isFirstSnapshot) {
                 isFirstSnapshot = false;
@@ -595,7 +594,7 @@ export const erfsApi = createApi({
                 ward: wardPcode,
                 lm: lmPcode,
               });
-            }),
+            },
             (error) => {
               fsError(scope, "onSnapshot error", error);
 

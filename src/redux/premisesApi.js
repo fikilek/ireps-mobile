@@ -11,7 +11,6 @@ import {
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { REHYDRATE } from "redux-persist";
-import { traceWardSnapshot } from "../features/talk-to-us/enquiryTiming";
 import { db, functions } from "../firebase";
 import { erfsApi } from "./erfsApi";
 
@@ -136,7 +135,7 @@ export const premisesApi = createApi({
 
           const q = buildWardPremisesQuery(lmPcode, wardPcode);
 
-          unsubscribe = onSnapshot(q, traceWardSnapshot("ward Premises", (snapshot) => {
+          unsubscribe = onSnapshot(q, (snapshot) => {
             updateCachedData((draft) => {
               // Initial hydration
               if (snapshot.docChanges().length === snapshot.docs.length) {
@@ -176,7 +175,7 @@ export const premisesApi = createApi({
 
               sortPremisesByUpdatedAt(draft);
             });
-          }));
+          });
         } catch (e) {
           console.error("❌ [PREMISE_STREAM_ERROR][WARD]:", e);
         }

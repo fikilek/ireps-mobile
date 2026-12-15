@@ -8,8 +8,6 @@ import {
   filterEnquiries,
 } from "@/src/features/talk-to-us/enquiryFilters.mjs";
 import { useEnquirySnapshot, useTalkToUsAccess } from "@/src/features/talk-to-us/enquirySnapshots";
-import { endEnquiryFirstTrialOnBlur } from "@/src/features/talk-to-us/enquiryFirstTrial";
-import { createEnquiryTiming } from "@/src/features/talk-to-us/enquiryTiming";
 import { EnquiryNotice } from "@/src/features/talk-to-us/EnquiryNotice";
 import { TalkToUsCard } from "@/src/features/talk-to-us/TalkToUsCard";
 import { TalkToUsFilterModal } from "@/src/features/talk-to-us/TalkToUsFilterModal";
@@ -17,10 +15,10 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useIsFocused } from "@react-navigation/native";
 import { Stack, useRouter } from "expo-router";
 import { collection, orderBy, query } from "firebase/firestore";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FlatList, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
-function EnquiryList({ timing }) {
+function EnquiryList() {
   const router = useRouter();
   const focused = useIsFocused();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -31,13 +29,7 @@ function EnquiryList({ timing }) {
     () => query(collection(db, TALK_TO_US_COLLECTION), orderBy("receivedAt", "desc")),
     [],
   );
-  const { snapshot, error } = useEnquirySnapshot(reference, timing);
-  useEffect(() => {
-    if (!focused) endEnquiryFirstTrialOnBlur();
-  }, [focused]);
-  useEffect(() => {
-    if (snapshot) timing?.finish("list committed", { records: snapshot.size });
-  }, [snapshot, timing]);
+  const { snapshot, error } = useEnquirySnapshot(reference);
   const enquiries = useMemo(
     () => snapshot?.docs.map((doc) => ({ ...doc.data(), enquiryId: doc.id })) ?? [],
     [snapshot],
@@ -138,22 +130,11 @@ function EnquiryList({ timing }) {
 
 export default function TalkToUsScreen() {
   const { ready, scope } = useTalkToUsAccess();
-  const timing = useMemo(createEnquiryTiming, []);
-  useLayoutEffect(() => {
-    if (!timing) return;
-    timing.mark("screen opened");
-    return timing.startSampling();
-  }, [timing]);
-  useLayoutEffect(() => {
-    if (!ready || !timing) return;
-    if (scope) timing.mark("account ready", { allowed: true });
-    else timing.finish("account ready", { allowed: false });
-  }, [ready, scope, timing]);
 
   if (!ready) return <EnquiryNotice loading>Loading enquiries…</EnquiryNotice>;
   if (!scope) return <EnquiryNotice error>Your account cannot access Talk To Us enquiries.</EnquiryNotice>;
 
-  return <EnquiryList key={scope} timing={timing} />;
+  return <EnquiryList key={scope} />;
 }
 
 const styles = StyleSheet.create({

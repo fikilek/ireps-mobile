@@ -8,7 +8,6 @@ import {
   where,
 } from "firebase/firestore";
 import { REHYDRATE } from "redux-persist";
-import { traceWardSnapshot } from "../features/talk-to-us/enquiryTiming";
 import { db } from "../firebase";
 
 function toMillis(value) {
@@ -327,13 +326,13 @@ export const astsApi = createApi({
 
           unsubscribe = onSnapshot(
             q,
-            traceWardSnapshot("ward Assets", (snapshot) => {
+            (snapshot) => {
               updateCachedData(() => {
                 const next = snapshot.docs.map(mapAstDoc);
                 sortAstsByUpdatedAtDesc(next);
                 return next;
               });
-            }),
+            },
             (error) => {
               console.error("❌ [AST_WARD_SNAPSHOT_ERROR]:", error);
             },
