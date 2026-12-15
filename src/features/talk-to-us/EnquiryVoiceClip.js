@@ -2,10 +2,12 @@ import { functions } from "@/src/firebase";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as FileSystem from "expo-file-system/legacy";
 import { httpsCallable } from "firebase/functions";
-import { useEffect, useRef, useState } from "react";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 const fileExtensions = new Map([["audio/webm", "webm"], ["audio/mp4", "m4a"]]);
+const downloadTimeout = 20_000;
+const playbackStartTimeout = 10_000;
 
 function removeClip(uri) {
   if (uri) void FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
@@ -25,36 +27,73 @@ function AudioButton({ title, onPress, disabled = false }) {
   );
 }
 
-function VoicePlayback({ uri }) {
+function VoicePlayback({ uri, onFailure }) {
   const player = useAudioPlayer({ uri });
-  const { didJustFinish, playing } = useAudioPlayerStatus(player);
-  const [error, setError] = useState(false);
+  const { currentTime, didJustFinish, duration, isLoaded, playbackState, playing } = useAudioPlayerStatus(player);
+  const ready = Platform.OS === "android" ? playbackState === "ready" : isLoaded;
+  const startOnReady = useRef(true);
+  const foreground = useRef(AppState.currentState === "active");
+  const [starting, setStarting] = useState(true);
 
   useEffect(() => {
+    foreground.current = AppState.currentState === "active";
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") player.pause();
+      foreground.current = state === "active";
+      if (!foreground.current) {
+        startOnReady.current = false;
+        player.pause();
+        setStarting(false);
+      }
     });
-    return () => subscription.remove();
+    return () => {
+      foreground.current = false;
+      subscription.remove();
+    };
   }, [player]);
 
+  useEffect(() => {
+    if (!ready || !startOnReady.current) return;
+    startOnReady.current = false;
+    if (!foreground.current) {
+      setStarting(false);
+      return;
+    }
+    try {
+      player.play();
+    } catch {
+      onFailure();
+    }
+  }, [onFailure, player, ready]);
+
+  useEffect(() => {
+    if (playing || didJustFinish) setStarting(false);
+  }, [playing, didJustFinish]);
+
+  useEffect(() => {
+    if (!starting || playing) return;
+    const timeout = setTimeout(onFailure, playbackStartTimeout);
+    return () => clearTimeout(timeout);
+  }, [onFailure, playing, starting]);
+
   async function togglePlayback() {
-    setError(false);
     try {
       if (playing) {
         player.pause();
         return;
       }
-      if (didJustFinish) await player.seekTo(0);
+      if (didJustFinish || (duration > 0 && currentTime >= duration)) await player.seekTo(0);
+      if (!foreground.current) return;
+      setStarting(true);
       player.play();
     } catch {
-      setError(true);
+      if (foreground.current) onFailure();
     }
   }
 
+  const title = starting && !playing ? "Opening voice clip…" : playing ? "Pause voice clip" : "Play voice clip";
   return (
     <View style={styles.controls}>
-      <AudioButton title={playing ? "Pause voice clip" : "Play voice clip"} onPress={togglePlayback} />
-      {error && <Text accessibilityRole="alert" style={styles.error}>The voice clip could not be played.</Text>}
+      <AudioButton title={title} onPress={togglePlayback} disabled={starting && !playing} />
     </View>
   );
 }
@@ -64,23 +103,40 @@ export function EnquiryVoiceClip({ enquiryId }) {
   const fileRef = useRef(null);
   const [uri, setUri] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
 
-  useEffect(() => () => {
-    requestRef.current = null;
-    removeClip(fileRef.current);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active" && requestRef.current) {
+        requestRef.current = null;
+        setLoading(false);
+      }
+    });
+    return () => {
+      subscription.remove();
+      requestRef.current = null;
+      removeClip(fileRef.current);
+    };
   }, []);
 
-  async function openClip() {
+  const handlePlaybackFailure = useCallback(() => {
+    removeClip(fileRef.current);
+    fileRef.current = null;
+    setUri(null);
+    setError("The voice clip could not be played.");
+  }, []);
+
+  async function playClip() {
     if (requestRef.current) return;
     const request = {};
     requestRef.current = request;
     setLoading(true);
-    setError(false);
+    setError("");
 
     let clipUri;
     try {
-      const { data: clip } = await httpsCallable(functions, "openTalkToUsDevVoice")({ enquiryId });
+      const openClip = httpsCallable(functions, "openTalkToUsDevVoice", { timeout: downloadTimeout });
+      const { data: clip } = await openClip({ enquiryId });
       if (requestRef.current !== request) return;
       const extension = fileExtensions.get(clip?.contentType);
       if (!extension || typeof clip?.data !== "string" || !clip.data || !FileSystem.cacheDirectory) {
@@ -97,7 +153,7 @@ export function EnquiryVoiceClip({ enquiryId }) {
       setUri(clipUri);
     } catch {
       removeClip(clipUri);
-      if (requestRef.current === request) setError(true);
+      if (requestRef.current === request) setError("The voice clip could not be opened.");
     } finally {
       if (requestRef.current === request) {
         requestRef.current = null;
@@ -106,16 +162,16 @@ export function EnquiryVoiceClip({ enquiryId }) {
     }
   }
 
-  if (uri) return <VoicePlayback uri={uri} />;
+  if (uri) return <VoicePlayback uri={uri} onFailure={handlePlaybackFailure} />;
 
   return (
     <View style={styles.controls}>
       <AudioButton
-        title={loading ? "Opening voice clip…" : "Open voice clip"}
-        onPress={openClip}
+        title={loading ? "Opening voice clip…" : "Play voice clip"}
+        onPress={playClip}
         disabled={loading}
       />
-      {error && <Text accessibilityRole="alert" style={styles.error}>The voice clip could not be opened.</Text>}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     </View>
   );
 }
