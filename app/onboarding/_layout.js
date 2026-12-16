@@ -1,28 +1,17 @@
-import { clearOfficeInvitationSetup, getOfficeInvitationSetupEmail } from "@/src/features/auth/officeInvitationSetup";
 import { TALK_TO_US_LIST_HREF } from "@/src/features/talk-to-us/enquiries.mjs";
 import { useAuth } from "@/src/hooks/useAuth";
-import { Redirect, Stack, useRouter, useSegments } from "expo-router";
+import { Redirect, Stack, useSegments } from "expo-router";
 import { IconButton } from "react-native-paper";
 import { useSignoutMutation } from "../../src/redux/authApi";
 
 export default function OnboardingLayout() {
   const [signout, { isLoading }] = useSignoutMutation();
-  const { user, isSales, profile } = useAuth();
+  const { isSales, profile } = useAuth();
   const segments = useSegments();
-  const router = useRouter();
   const changingPassword = segments[1] === "change-password";
 
   if (isSales && (!changingPassword || !profile?.onboarding?.mustChangePassword)) {
     return <Redirect href={TALK_TO_US_LIST_HREF} />;
-  }
-
-  function backToSignIn() {
-    if (!user && getOfficeInvitationSetupEmail()) {
-      clearOfficeInvitationSetup();
-      router.replace("/signin");
-      return;
-    }
-    void signout();
   }
 
   return (
@@ -38,7 +27,7 @@ export default function OnboardingLayout() {
           <IconButton
             icon="arrow-left"
             disabled={isLoading}
-            onPress={backToSignIn}
+            onPress={() => signout()}
           />
         ),
       }}

@@ -24,10 +24,6 @@ import {
   PROFILE_WAIT_MS,
   signinMessage,
 } from "../../src/features/auth/authMessages";
-import {
-  clearOfficeInvitationSetup,
-  tryOfficeInvitationSetup,
-} from "../../src/features/auth/officeInvitationSetup";
 import { useSignoutMutation } from "../../src/redux/authApi";
 import { FORM_TEXT, FORM_PLACEHOLDER } from "../../src/theme/formColors";
 
@@ -76,7 +72,6 @@ const Signin = () => {
   const handleSignin = async (values) => {
     const email = values.email.toLowerCase().trim();
     const password = values.password.trim();
-    clearOfficeInvitationSetup();
     setIsSigningIn(true);
 
     try {
@@ -97,11 +92,6 @@ const Signin = () => {
       // case the wait runs out.
     } catch (error) {
       setIsWaitingForProfile(false);
-      if (await tryOfficeInvitationSetup(error, email, password)) {
-        router.replace("/onboarding/change-password");
-        return;
-      }
-
       const { title, message } = signinMessage(error);
       Alert.alert(title, message);
     } finally {

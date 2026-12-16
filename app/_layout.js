@@ -13,7 +13,6 @@ import { irepsPaperTheme } from "../src/theme/formColors";
 import { InstallationProvider } from "../src/context/InstallationContext";
 import { MapProvider } from "../src/context/MapContext";
 import { WarehouseProvider } from "../src/context/WarehouseContext";
-import { getOfficeInvitationSetupEmail } from "../src/features/auth/officeInvitationSetup";
 import { TALK_TO_US_LIST_HREF } from "../src/features/talk-to-us/enquiries.mjs";
 import { TalkToUsAccessProvider } from "../src/features/talk-to-us/TalkToUsAccessProvider";
 import TalkToUsPushCoordinator from "../src/features/talk-to-us/TalkToUsPushCoordinator";
@@ -76,7 +75,6 @@ const AuthGate = memo(function AuthGate() {
     const activeWorkbase = profile?.access?.activeWorkbase || null;
 
     if (!user) {
-      if (getOfficeInvitationSetupEmail() && inOnboardingGroup && segments[1] === "change-password") return;
       if (!inAuthGroup && !isAtWelcome) {
         router.replace("/signin");
       }

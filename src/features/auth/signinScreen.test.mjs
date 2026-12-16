@@ -50,6 +50,6 @@ test("a token refresh is never reported as a failed sign in", () => {
 test("sign-in credentials and the office invite result stay outside Redux", () => {
   assert.doesNotMatch(signinSource, /useSigninMutation/);
   assert.doesNotMatch(authApiSource, /signin: builder|inviteAdmin: builder/);
-  assert.match(signinSource, /tryOfficeInvitationSetup\(error, email, password\)/);
-  assert.match(signinSource, /router.replace\("\/onboarding\/change-password"\)/);
+  assert.doesNotMatch(signinSource, /officeInvitationSetup|oneTimePassword/);
+  assert.match(signinSource, /signInWithEmailAndPassword\(auth, email, password\)/);
 });

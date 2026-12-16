@@ -1,16 +1,28 @@
 import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { httpsCallable } from "firebase/functions";
 import { Formik } from "formik";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, Divider, TextInput } from "react-native-paper";
+import { useRef, useState } from "react";
+import { Alert, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Button, Dialog, Divider, Portal, TextInput } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { invitationSentMessage } from "../../../../src/features/auth/authMessages";
-import { functions } from "@/src/firebase";
+import { firebaseProjectId, functions } from "@/src/firebase";
 import { useAuth } from "@/src/hooks/useAuth";
 import { FORM_TEXT } from "../../../../src/theme/formColors";
 
 const inviteOfficeUser = httpsCallable(functions, "inviteAdminUser");
+const cancelInvitation = httpsCallable(functions, "cancelOfficeInvitation");
+const setupOrigin = {
+  ireps2: "https://ireps2.web.app",
+  "ireps-test": "https://ireps-test.web.app",
+  "ireps-5c3e9": "https://ireps-5c3e9.web.app",
+}[firebaseProjectId];
+
+function validSetupLink(setupUrl) {
+  if (!setupOrigin || typeof setupUrl !== "string") return false;
+  const prefix = `${setupOrigin}/complete-invitation#token=`;
+  return setupUrl.startsWith(prefix) && /^[A-Za-z0-9_-]{43}$/.test(setupUrl.slice(prefix.length));
+}
 
 export default function CreateAdminScreen() {
   const router = useRouter();
@@ -18,6 +30,11 @@ export default function CreateAdminScreen() {
   const { isSPU, profile, ready } = useAuth();
   const role = requestedRole === "SALES" ? "SALES" : "ADM";
   const roleLabel = role === "SALES" ? "Sales" : "Administrator";
+  const invitation = useRef(null);
+  const [pendingEmail, setPendingEmail] = useState(null);
+  const [operation, setOperation] = useState(null);
+  const [error, setError] = useState("");
+  const [canFinish, setCanFinish] = useState(false);
   const canInvite = isSPU && profile?.accountStatus === "ACTIVE" &&
     profile.employment?.serviceProvider?.id === "smarsId";
 
@@ -25,6 +42,7 @@ export default function CreateAdminScreen() {
   if (!canInvite) return <Redirect href="/admin/users" />;
 
   const handleSubmit = async (values) => {
+    if (invitation.current) return;
     // 🛡️ FORM VALIDATION
     if (!values.email || !values.name || !values.surname) {
       return Alert.alert("Hold!", "All identity fields are required.");
@@ -38,28 +56,77 @@ export default function CreateAdminScreen() {
         surname: values.surname.trim(),
         role,
       });
-      if (!data?.oneTimePassword) throw new Error("Invitation credential missing.");
+      if (
+        typeof data?.uid !== "string" || !data.uid ||
+        typeof data.invitationId !== "string" || !data.invitationId ||
+        !validSetupLink(data.setupUrl)
+      ) {
+        throw new Error("Invitation setup link unavailable.");
+      }
 
-      // AU-R001 9: the one-time password is shown once, now, and the screen stays put until it has
-      // been read.
-      const { title, message } = invitationSentMessage({
-        role: roleLabel,
-        name: values.name,
-        email,
-        oneTimePassword: data.oneTimePassword,
-      });
-
-      Alert.alert(title, message, [
-        { text: "I have written it down", onPress: () => router.back() },
-      ]);
+      // Keep the bearer link in memory solely for the native share sheet.
+      invitation.current = { uid: data.uid, invitationId: data.invitationId, setupUrl: data.setupUrl };
+      setError("");
+      setCanFinish(false);
+      setPendingEmail(email);
     } catch {
       Alert.alert("Command Error", "Could not complete the invitation.");
     }
   };
 
+  function closeResult() {
+    invitation.current = null;
+    setPendingEmail(null);
+    router.dismissTo("/admin/users");
+  }
+
+  async function shareSetupLink() {
+    const issued = invitation.current;
+    if (!issued || issued.busy) return;
+
+    issued.busy = true;
+    setOperation("share");
+    setError("");
+    try {
+      const { action } = await Share.share({
+        message: `You’ve been invited to iREPS. Open this private link to set your password.\n\n${issued.setupUrl}`,
+      }, { dialogTitle: "Share setup link" });
+      // Android reports that the sheet opened, so the inviter decides when to finish.
+      if (action === Share.sharedAction) setCanFinish(true);
+    } catch {
+      setError("Could not open sharing. Try again.");
+    } finally {
+      issued.busy = false;
+      setOperation(null);
+    }
+  }
+
+  async function cancelPendingInvitation() {
+    const issued = invitation.current;
+    if (!issued || issued.busy) return;
+
+    issued.busy = true;
+    setOperation("cancel");
+    setError("");
+    try {
+      const { data } = await cancelInvitation({ uid: issued.uid, invitationId: issued.invitationId });
+      if (data?.cancelled !== true) throw new Error("Invitation cancellation unconfirmed.");
+      closeResult();
+    } catch {
+      setError("Could not cancel the invitation. Try again.");
+    } finally {
+      issued.busy = false;
+      setOperation(null);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
-      <Stack.Screen options={{ title: role === "SALES" ? "Create Sales User" : "Create Admin User" }} />
+      <Stack.Screen options={{
+        title: role === "SALES" ? "Create Sales User" : "Create Admin User",
+        headerBackVisible: !pendingEmail,
+        gestureEnabled: !pendingEmail,
+      }} />
       <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.sovereignLabel}>Appoint {roleLabel} ({role})</Text>
 
@@ -130,6 +197,28 @@ export default function CreateAdminScreen() {
           )}
         </Formik>
       </ScrollView>
+      <Portal>
+        <Dialog visible={Boolean(pendingEmail)} dismissable={false} dismissableBackButton={false}>
+          <Dialog.Title>Invitation ready</Dialog.Title>
+          <Dialog.Content>
+            <Text>Share the setup link privately with {pendingEmail}.</Text>
+            {error ? <Text accessibilityLiveRegion="polite" style={styles.invitationError}>{error}</Text> : null}
+          </Dialog.Content>
+          <Dialog.Actions style={styles.invitationActions}>
+            <Button onPress={cancelPendingInvitation} disabled={Boolean(operation)} loading={operation === "cancel"}>
+              Cancel
+            </Button>
+            <Button mode="contained" onPress={shareSetupLink} disabled={Boolean(operation)} loading={operation === "share"}>
+              Share setup link
+            </Button>
+            {canFinish && (
+              <Button onPress={closeResult} disabled={Boolean(operation)}>
+                Done
+              </Button>
+            )}
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </SafeAreaView>
   );
 }
@@ -171,6 +260,8 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: "#1e40af",
   },
+  invitationActions: { flexWrap: "wrap", rowGap: 6 },
+  invitationError: { color: "#B91C1C", marginTop: 8 },
   submitBtn: {
     marginTop: 20,
     borderRadius: 12,

@@ -21,10 +21,6 @@ import {
   passwordProblem,
 } from "../../src/features/auth/authMessages";
 import { authApi } from "../../src/redux/authApi";
-import {
-  finishOfficeInvitationSetup,
-  getOfficeInvitationSetupEmail,
-} from "../../src/features/auth/officeInvitationSetup";
 import { FORM_TEXT, FORM_PLACEHOLDER } from "../../src/theme/formColors";
 
 export default function ChangePassword() {
@@ -38,10 +34,8 @@ export default function ChangePassword() {
   const [isSaving, setIsSaving] = useState(false);
 
   const uid = authState?.auth?.uid;
-  const invitationEmail = !auth.currentUser ? getOfficeInvitationSetupEmail() : null;
 
   const email =
-    invitationEmail ||
     authState?.profile?.profile?.email ||
     authState?.profile?.email ||
     auth.currentUser?.email ||
@@ -70,28 +64,6 @@ export default function ChangePassword() {
   };
 
   const save = async () => {
-    if (invitationEmail) {
-      setIsSaving(true);
-      try {
-        if (!await finishOfficeInvitationSetup(newPassword.trim())) {
-          throw new Error("Could not complete first sign-in.");
-        }
-        setNewPassword("");
-        setConfirmPassword("");
-        Alert.alert("Password changed", "Sign in with your new password.", [
-          { text: "Sign in", onPress: () => router.replace("/signin") },
-        ], { cancelable: false });
-      } catch {
-        Alert.alert(
-          "Could not complete first sign-in",
-          "Try again. If you have already set your password, go back and sign in with it.",
-        );
-      } finally {
-        setIsSaving(false);
-      }
-      return;
-    }
-
     const currentUser = auth.currentUser;
 
     if (!currentUser?.uid || !uid) {
@@ -158,7 +130,7 @@ export default function ChangePassword() {
     );
   };
 
-  if (authLoading && !invitationEmail) {
+  if (authLoading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color="#2563eb" />
@@ -167,7 +139,7 @@ export default function ChangePassword() {
     );
   }
 
-  if (!uid && !invitationEmail) {
+  if (!uid) {
     return (
       <View style={styles.centered}>
         <Text style={styles.errorTitle}>No authenticated user</Text>
@@ -201,7 +173,7 @@ export default function ChangePassword() {
         </View>
 
         <View style={styles.infoCard}>
-          <Text style={styles.infoLabel}>{invitationEmail ? "Email address" : "Signed in as"}</Text>
+          <Text style={styles.infoLabel}>Signed in as</Text>
           <Text style={styles.infoValue}>{email}</Text>
         </View>
 

@@ -15,8 +15,9 @@ const selectWorkbaseSource = await read("../../../app/onboarding/select-workbase
 const invitedProfileSource = await read("../../../app/onboarding/complete-invited-profile.js");
 const confirmAdminSource = await read("../../../app/onboarding/confirm-admin.js");
 const authApiSource = await read("../../redux/authApi.js");
+const officeInviteSource = await read("../../../app/(tabs)/admin/users/create-admin.js");
 const inviteSources = await Promise.all(
-  ["create-admin", "create-manager", "create-supervisor"].map((screen) =>
+  ["create-manager", "create-supervisor"].map((screen) =>
     read(`../../../app/(tabs)/admin/users/${screen}.js`),
   ),
 );
@@ -56,7 +57,7 @@ test("an invited admin is not left on a screen that never moves", () => {
 });
 
 test("no screen knows an invited person's password in advance", () => {
-  for (const source of [...inviteSources, invitedProfileSource, confirmAdminSource]) {
+  for (const source of [officeInviteSource, ...inviteSources, invitedProfileSource, confirmAdminSource]) {
     assert.doesNotMatch(source, /"password",/);
     assert.doesNotMatch(source, /Default password/i);
     assert.doesNotMatch(source, /reauthenticateWithCredential/);
@@ -89,7 +90,7 @@ test("the one password standard reaches the invited screens too", () => {
 test("a password that changed is never reported as a failure", () => {
   // The password change and the record of it are two steps; only the first may fail as a change.
   const saveBlock = changePasswordSource.slice(
-    changePasswordSource.indexOf("const currentUser = auth.currentUser"),
+    changePasswordSource.indexOf("const save = async"),
     changePasswordSource.indexOf("const handleSave"),
   );
 
@@ -101,12 +102,16 @@ test("a password that changed is never reported as a failure", () => {
   assert.doesNotMatch(saveBlock, /router\.replace/);
 });
 
-test("a new office invitation goes through Change Password and then signs in afresh", () => {
-  assert.match(signinSource, /tryOfficeInvitationSetup\(error, email, password\)/);
-  assert.match(changePasswordSource, /finishOfficeInvitationSetup\(newPassword\.trim\(\)\)/);
-  assert.match(changePasswordSource, /Sign in with your new password/);
-  assert.match(changePasswordSource, /router\.replace\("\/signin"\)/);
-  assert.match(layoutSource, /getOfficeInvitationSetupEmail\(\).*change-password/);
+test("Admin and Sales use a private setup link and cancel only the issued invitation", () => {
+  assert.match(officeInviteSource, /Share setup link/);
+  assert.match(officeInviteSource, /Share\.share\(/);
+  assert.match(officeInviteSource, /dismissable=\{false\} dismissableBackButton=\{false\}/);
+  assert.match(officeInviteSource, /cancelInvitation\(\{ uid: issued\.uid, invitationId: issued\.invitationId \}\)/);
+  assert.doesNotMatch(officeInviteSource, /oneTimePassword|useInviteAdminMutation/);
+  for (const source of [layoutSource, signinSource, changePasswordSource]) {
+    assert.doesNotMatch(source, /officeInvitationSetup|setupToken/);
+  }
+  assert.match(signinSource, /signInWithEmailAndPassword\(auth, email, password\)/);
 });
 
 test("the change-password screen does not claim to be only for invited managers", () => {
