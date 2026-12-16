@@ -1,12 +1,20 @@
 import Constants from "expo-constants";
+import * as TaskManager from "expo-task-manager";
 import { httpsCallable } from "firebase/functions";
 import { Platform } from "react-native";
 import { createMMKV } from "react-native-mmkv";
 import uuid from "react-native-uuid";
-import { auth, functions } from "../../firebase";
+import { auth, firebaseProjectId, functions } from "../../firebase";
+import {
+  isTalkToUsDeviceKey, recordedTalkToUsSession, TALK_TO_US_LOCAL_PUSH_TYPE,
+  TALK_TO_US_PUSH_TASK, TALK_TO_US_PUSH_TYPE,
+} from "./devicePushPolicy.mjs";
 
 const preferences = createMMKV({ id: "talk-to-us-push" });
-const channelId = "talk-to-us";
+export const TALK_TO_US_PUSH_CHANNEL = "talk-to-us";
+const channelId = TALK_TO_US_PUSH_CHANNEL;
+const deviceKeyName = "deviceKey";
+const signedInStateName = "signedInState";
 const registration = httpsCallable(functions, "setTalkToUsPushRegistration");
 let notificationsModule;
 let pendingRegistration = Promise.resolve();
@@ -19,13 +27,32 @@ export const isTalkToUsPushAvailable =
   hasTalkToUsPushConfiguration &&
   Constants.expoConfig?.extra?.talkToUsPushReleased === true;
 
+export const isTalkToUsDevicePush = isTalkToUsPushAvailable && firebaseProjectId === "ireps2";
+
+function deviceKey() {
+  const key = preferences.getString(deviceKeyName);
+  return isTalkToUsDeviceKey(key) ? key : null;
+}
+
+export function recordTalkToUsPushSession(uid) {
+  if (isTalkToUsDevicePush) preferences.set(signedInStateName, recordedTalkToUsSession(uid));
+}
+
+export function getRecordedTalkToUsPushSession() {
+  return preferences.getString(signedInStateName);
+}
+
 export function loadTalkToUsNotifications() {
   if (!isTalkToUsPushAvailable) return Promise.resolve(null);
 
   notificationsModule ??= import("expo-notifications").then((notifications) => {
     notifications.setNotificationHandler({
       async handleNotification(notification) {
-        const isEnquiry = notification.request.content.data?.type === "talkToUsEnquiry";
+        const { content } = notification.request;
+        const type = content.data?.type;
+        const isEnquiry = isTalkToUsDevicePush && deviceKey()
+          ? type === TALK_TO_US_LOCAL_PUSH_TYPE
+          : type === TALK_TO_US_PUSH_TYPE && (!isTalkToUsDevicePush || Boolean(content.title));
         return {
           shouldShowBanner: isEnquiry,
           shouldShowList: isEnquiry,
@@ -55,12 +82,13 @@ function queueRegistration(operation) {
 }
 
 export function isTalkToUsPushEnabled(uid) {
+  if (isTalkToUsDevicePush) return Boolean(deviceKey());
   return Boolean(uid && preferences.getString("enabledUid") === uid);
 }
 
 export function subscribeTalkToUsPush(listener) {
   const subscription = preferences.addOnValueChangedListener((key) => {
-    if (key === "enabledUid") listener();
+    if (key === (isTalkToUsDevicePush ? deviceKeyName : "enabledUid")) listener();
   });
   return () => subscription.remove();
 }
@@ -98,7 +126,50 @@ async function saveRegistration(uid, token) {
   preferences.set("enabledUid", uid);
 }
 
+async function ensureDeviceTask(notifications) {
+  if (!await TaskManager.isTaskRegisteredAsync(TALK_TO_US_PUSH_TASK)) {
+    await notifications.registerTaskAsync(TALK_TO_US_PUSH_TASK);
+  }
+}
+
+async function setDeviceOptIn(uid, enabled) {
+  const key = deviceKey();
+  if (!enabled) {
+    if (key) {
+      await registration({ version: 2, installationId: installationId(), enabled: false, deviceKey: key });
+      preferences.remove(deviceKeyName);
+    }
+    return false;
+  }
+  if (key) return true;
+  requireCurrentUser(uid);
+  const notifications = await loadTalkToUsNotifications();
+  if (!notifications) return false;
+  await notifications.setNotificationChannelAsync(channelId, {
+    name: "Talk To Us",
+    importance: notifications.AndroidImportance.HIGH,
+    lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
+  });
+  const current = await notifications.getPermissionsAsync();
+  const permission = current.granted ? current : await notifications.requestPermissionsAsync();
+  const channel = await notifications.getNotificationChannelAsync(channelId);
+  if (!permission.granted || !channel || channel.importance === notifications.AndroidImportance.NONE) return false;
+
+  await ensureDeviceTask(notifications);
+  const token = (await notifications.getDevicePushTokenAsync()).data;
+  requireCurrentUser(uid);
+  const { data } = await registration({ version: 2, installationId: installationId(), enabled: true, token });
+  if (data?.enabled !== true || !isTalkToUsDeviceKey(data.deviceKey)) throw new Error("Device enrollment unavailable.");
+
+  preferences.set(deviceKeyName, data.deviceKey);
+  preferences.remove("registeredUid");
+  preferences.remove("enabledUid");
+  recordTalkToUsPushSession(auth.currentUser?.uid);
+  return true;
+}
+
 export function setTalkToUsPushEnabled(uid, enabled) {
+  if (isTalkToUsDevicePush) return queueRegistration(() => setDeviceOptIn(uid, enabled));
   return queueRegistration(async () => {
     if (!enabled) {
       await removeRegistration(uid);
@@ -131,7 +202,7 @@ export function refreshTalkToUsPushRegistration(uid, rotatedToken) {
     if (!uid || auth.currentUser?.uid !== uid) return;
     if (preferences.getString("registeredUid") !== uid) return;
 
-    if (!isTalkToUsPushEnabled(uid)) {
+    if (preferences.getString("enabledUid") !== uid) {
       await removeRegistration(uid);
       return;
     }
@@ -150,7 +221,28 @@ export function refreshTalkToUsPushRegistration(uid, rotatedToken) {
   });
 }
 
+export function refreshTalkToUsDeviceRegistration(rotatedToken) {
+  return queueRegistration(async () => {
+    const key = deviceKey();
+    if (!isTalkToUsDevicePush || !key) return;
+    const notifications = await loadTalkToUsNotifications();
+    if (!notifications) return;
+    const permission = await notifications.getPermissionsAsync();
+    const channel = await notifications.getNotificationChannelAsync(channelId);
+    if (!permission.granted || !channel || channel.importance === notifications.AndroidImportance.NONE) return;
+    await ensureDeviceTask(notifications);
+    const token = rotatedToken ?? (await notifications.getDevicePushTokenAsync()).data;
+    try {
+      await registration({ version: 2, installationId: installationId(), enabled: true, deviceKey: key, token });
+    } catch (error) {
+      if (error?.code !== "functions/failed-precondition") throw error;
+      preferences.remove(deviceKeyName);
+    }
+  });
+}
+
 export function revokeTalkToUsPushBeforeSignOut(uid) {
+  if (isTalkToUsDevicePush && deviceKey()) return Promise.resolve();
   if (!uid || !hasTalkToUsPushConfiguration) return Promise.resolve();
   return queueRegistration(() => removeRegistration(uid));
 }

@@ -1,6 +1,7 @@
 import { useAuth } from "@/src/hooks/useAuth";
 import { useTalkToUsAccess } from "@/src/features/talk-to-us/TalkToUsAccessProvider";
 import {
+  isTalkToUsDevicePush,
   isTalkToUsPushAvailable,
   isTalkToUsPushEnabled,
   setTalkToUsPushEnabled,
@@ -58,7 +59,7 @@ export default function AccountSettings({ salesOnly = false }) {
   const [updatingPush, setUpdatingPush] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
   const pushNote = pushStatus || (
-    policyReady && !pushPermitted && pushEnabled
+    !isTalkToUsDevicePush && policyReady && !pushPermitted && pushEnabled
       ? "Talk To Us notifications require an account configured to receive alerts."
       : ""
   );

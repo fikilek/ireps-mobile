@@ -62,7 +62,8 @@ import { getReactNativePersistence, initializeAuth } from "firebase/auth";
 import { initializeFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 import { getStorage } from "firebase/storage";
-import { MMKV } from "../redux/mmkv";
+import { Platform } from "react-native";
+import { authKV } from "../redux/mmkv";
 import { resolveAppEnv } from "./resolveAppEnv.js";
 
 const APP_ENV = resolveAppEnv({ constants: Constants });
@@ -127,9 +128,14 @@ export const db = initializeFirestore(app, {
   useFetchStreams: false,
 });
 
-export const auth = initializeAuth(app, {
-  persistence: getReactNativePersistence(MMKV),
-});
+const devAuthStorage = {
+  getItem: async (key) => authKV.getString(key) ?? null,
+  setItem: async (key, value) => { authKV.set(key, value); },
+  removeItem: async (key) => { authKV.remove(key); },
+};
+export const auth = initializeAuth(app, APP_ENV === "dev" && Platform.OS === "android"
+  ? { persistence: getReactNativePersistence(devAuthStorage) }
+  : {});
 
 export const storage = getStorage(app);
 

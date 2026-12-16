@@ -29,7 +29,7 @@ import {
   stopFwrLocationMonitoringAndMarkSignedOut,
 } from "../services/fwr-monitoring/fwrLocationService";
 import { resetAuthenticatedApiStates } from "./logoutCleanup";
-import { revokeTalkToUsPushBeforeSignOut } from "../features/talk-to-us/pushRegistration";
+import { recordTalkToUsPushSession, revokeTalkToUsPushBeforeSignOut } from "../features/talk-to-us/pushRegistration";
 // import { geoApi } from "./geoApi";
 
 function tsToMs(ts) {
@@ -131,6 +131,7 @@ export const authApi = createApi({
         // console.log(`getAuthState ---onCacheEntryAdded started`);
 
         const authUnsubscribe = onAuthStateChanged(auth, async (user) => {
+          recordTalkToUsPushSession(user?.uid);
           // 🛡️ Clean up old profile listener if user changes
           if (profileUnsubscribe) profileUnsubscribe();
 

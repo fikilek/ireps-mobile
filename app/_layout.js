@@ -7,6 +7,7 @@ import { Provider } from "react-redux";
 
 import { PersistGate } from "redux-persist/integration/react";
 import "../src/services/fwr-monitoring/fwrLocationTask";
+import "../src/features/talk-to-us/devicePushTask";
 import { DiscoveryProvider } from "../src/context/DiscoveryContext";
 import { GeoProvider } from "../src/context/GeoContext";
 import { irepsPaperTheme } from "../src/theme/formColors";
