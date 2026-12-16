@@ -2,7 +2,7 @@ import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { httpsCallable } from "firebase/functions";
 import { Formik } from "formik";
 import { useRef, useState } from "react";
-import { Alert, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Keyboard, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { Button, Dialog, Divider, Portal, TextInput } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -30,6 +30,7 @@ export default function CreateAdminScreen() {
   const role = requestedRole === "SALES" ? "SALES" : "ADM";
   const roleLabel = role === "SALES" ? "Sales" : "Administrator";
   const invitation = useRef(null);
+  const issuing = useRef(null);
   const [pendingEmail, setPendingEmail] = useState(null);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
@@ -40,13 +41,22 @@ export default function CreateAdminScreen() {
   if (!ready) return null;
   if (!canInvite) return <Redirect href="/admin/users" />;
 
-  const handleSubmit = async (values) => {
+  async function handleSubmit(values) {
     if (invitation.current) return;
-    // 🛡️ FORM VALIDATION
+    if (!issuing.current) {
+      issuing.current = issueInvitation(values).finally(() => {
+        issuing.current = null;
+      });
+    }
+    return issuing.current;
+  }
+
+  async function issueInvitation(values) {
     if (!values.email || !values.name || !values.surname) {
       return Alert.alert("Hold!", "All identity fields are required.");
     }
 
+    Keyboard.dismiss();
     try {
       const email = values.email.toLowerCase().trim();
       const { data } = await inviteOfficeUser({
@@ -67,7 +77,7 @@ export default function CreateAdminScreen() {
     } catch {
       Alert.alert("Command Error", "Could not complete the invitation.");
     }
-  };
+  }
 
   function dismissResult() {
     if (invitation.current?.busy) return false;
@@ -110,7 +120,7 @@ export default function CreateAdminScreen() {
         headerBackVisible: !pendingEmail,
         gestureEnabled: !pendingEmail,
       }} />
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Text style={styles.sovereignLabel}>Appoint {roleLabel} ({role})</Text>
 
         <Formik

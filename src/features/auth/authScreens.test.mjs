@@ -106,6 +106,7 @@ test("Admin and Sales share a private setup link and Cancel only dismisses the r
   assert.match(officeInviteSource, /Share setup link/);
   assert.match(officeInviteSource, /Share\.share\(/);
   assert.match(officeInviteSource, /dismissable=\{false\} dismissableBackButton=\{false\}/);
+  assert.match(officeInviteSource, /<ScrollView[^>]*keyboardShouldPersistTaps="handled"/);
   assert.match(officeInviteSource, /onPress=\{dismissResult\}[^>]*>\s*Cancel/);
   assert.match(officeInviteSource, /onPress=\{finishResult\}[^>]*>\s*Done/);
   assert.doesNotMatch(officeInviteSource, /cancelOfficeInvitation|cancelPendingInvitation/);
