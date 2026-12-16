@@ -6,10 +6,8 @@ import {
   TALK_TO_US_LIST_HREF,
   talkToUsReasonLabel,
 } from "@/src/features/talk-to-us/enquiries.mjs";
-import {
-  useEnquirySnapshot,
-  useTalkToUsAccess,
-} from "@/src/features/talk-to-us/enquirySnapshots";
+import { useEnquirySnapshot } from "@/src/features/talk-to-us/enquirySnapshots";
+import { useTalkToUsAccess } from "@/src/features/talk-to-us/TalkToUsAccessProvider";
 import { EnquiryNotice } from "@/src/features/talk-to-us/EnquiryNotice";
 import { EnquiryVoiceClip } from "@/src/features/talk-to-us/EnquiryVoiceClip";
 import { MaterialCommunityIcons } from "@expo/vector-icons";

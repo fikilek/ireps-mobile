@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  canOpenTalkToUs,
+  isEligibleForTalkToUs,
+  readConfirmedTalkToUsAccess,
   enquiryContents,
   formatEnquiryReceipt,
   isTalkToUsEnquiryId,
@@ -20,22 +21,43 @@ function activeAuthState(role = "SPU", serviceProviderId = "smarsId") {
   };
 }
 
-test("Talk To Us requires an active SMARS SPU or ADM in a supported project", () => {
+test("Talk To Us permission lookup requires an active SMARS SPU or ADM in a supported project", () => {
   for (const project of ["ireps2", "ireps-test", "ireps-5c3e9"]) {
     for (const role of ["SPU", "ADM"]) {
-      assert.equal(canOpenTalkToUs(activeAuthState(role), project), true);
+      assert.equal(isEligibleForTalkToUs(activeAuthState(role), project), true);
     }
   }
   for (const role of ["MNG", "SPV", "FWR", "GST"]) {
-    assert.equal(canOpenTalkToUs(activeAuthState(role), "ireps2"), false);
+    assert.equal(isEligibleForTalkToUs(activeAuthState(role), "ireps2"), false);
   }
-  assert.equal(canOpenTalkToUs(activeAuthState("ADM", "other"), "ireps2"), false);
-  assert.equal(canOpenTalkToUs(activeAuthState(), "ireps-website"), false);
+  assert.equal(isEligibleForTalkToUs(activeAuthState("ADM", "other"), "ireps2"), false);
+  assert.equal(isEligibleForTalkToUs(activeAuthState(), "ireps-website"), false);
   const state = activeAuthState();
-  assert.equal(canOpenTalkToUs({ ...state, user: null }, "ireps2"), false);
-  assert.equal(canOpenTalkToUs({ ...state, ready: false }, "ireps2"), false);
-  assert.equal(canOpenTalkToUs({ ...state, logoutInProgress: true }, "ireps2"), false);
-  assert.equal(canOpenTalkToUs({ ...state, profile: { ...state.profile, accountStatus: "INACTIVE" } }, "ireps2"), false);
+  assert.equal(isEligibleForTalkToUs({ ...state, user: null }, "ireps2"), false);
+  assert.equal(isEligibleForTalkToUs({ ...state, ready: false }, "ireps2"), false);
+  assert.equal(isEligibleForTalkToUs({ ...state, logoutInProgress: true }, "ireps2"), false);
+  assert.equal(isEligibleForTalkToUs({ ...state, profile: { ...state.profile, accountStatus: "INACTIVE" } }, "ireps2"), false);
+});
+
+test("Talk To Us waits for server-confirmed access and gates push separately", () => {
+  const snapshot = (data, metadata = {}) => ({
+    data: () => data,
+    metadata: { fromCache: false, hasPendingWrites: false, ...metadata },
+  });
+  const allowed = { accessEnabled: true, pushEnabled: true };
+
+  assert.equal(readConfirmedTalkToUsAccess(null), null);
+  assert.equal(readConfirmedTalkToUsAccess(snapshot(allowed, { fromCache: true })), null);
+  assert.equal(readConfirmedTalkToUsAccess(snapshot(allowed, { hasPendingWrites: true })), null);
+  assert.deepEqual(readConfirmedTalkToUsAccess(snapshot(allowed)), allowed);
+  assert.deepEqual(readConfirmedTalkToUsAccess(snapshot({ ...allowed, pushEnabled: false })), {
+    accessEnabled: true, pushEnabled: false,
+  });
+  for (const record of [undefined, { ...allowed, accessEnabled: false }, { accessEnabled: true }]) {
+    assert.deepEqual(readConfirmedTalkToUsAccess(snapshot(record)), {
+      accessEnabled: false, pushEnabled: false,
+    });
+  }
 });
 
 test("a push or card opens a single valid enquiry document ID", () => {

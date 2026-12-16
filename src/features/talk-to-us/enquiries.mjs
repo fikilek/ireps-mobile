@@ -1,4 +1,6 @@
 export const TALK_TO_US_COLLECTION = "talk_to_us_enquiries";
+export const TALK_TO_US_ACCESS_COLLECTION = "talk_to_us_access";
+export const TALK_TO_US_ACCESS_DENIED = Object.freeze({ accessEnabled: false, pushEnabled: false });
 export const TALK_TO_US_LIST_HREF = "/(tabs)/admin/talk-to-us";
 export const TALK_TO_US_DETAIL_HREF = "/(tabs)/admin/talk-to-us/[enquiryId]";
 
@@ -23,7 +25,7 @@ const receiptTime = new Intl.DateTimeFormat("en-ZA", {
   hour12: false,
 });
 
-export function canOpenTalkToUs(authState, projectId) {
+export function isEligibleForTalkToUs(authState, projectId) {
   const { ready, user, profile, logoutInProgress } = authState;
   return Boolean(
     ready &&
@@ -34,6 +36,17 @@ export function canOpenTalkToUs(authState, projectId) {
     profile.employment?.serviceProvider?.id === "smarsId" &&
     smarsRoles.has(profile.employment.role),
   );
+}
+
+export function readConfirmedTalkToUsAccess(snapshot) {
+  if (!snapshot || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return null;
+
+  const access = snapshot.data();
+  if (access?.accessEnabled !== true || typeof access.pushEnabled !== "boolean") {
+    return TALK_TO_US_ACCESS_DENIED;
+  }
+
+  return { accessEnabled: true, pushEnabled: access.pushEnabled };
 }
 
 export function isTalkToUsEnquiryId(value) {

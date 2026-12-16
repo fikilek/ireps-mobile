@@ -1,6 +1,5 @@
 import { useAuth } from "@/src/hooks/useAuth";
-import { firebaseProjectId } from "@/src/firebase";
-import { canOpenTalkToUs } from "@/src/features/talk-to-us/enquiries.mjs";
+import { useTalkToUsAccess } from "@/src/features/talk-to-us/TalkToUsAccessProvider";
 import {
   isTalkToUsPushAvailable,
   isTalkToUsPushEnabled,
@@ -47,16 +46,23 @@ export default function UserSettings() {
   // 🌍 WORKBASE MODAL STATE
   const [wbModalVisible, setWbModalVisible] = useState(false);
 
-  const canManagePush = isTalkToUsPushAvailable && canOpenTalkToUs(authState, firebaseProjectId);
+  const { ready: policyReady, pushEnabled: pushPermitted } = useTalkToUsAccess();
   const pushEnabled = useSyncExternalStore(
     subscribeTalkToUsPush,
     () => isTalkToUsPushEnabled(user?.uid),
     () => false,
   );
+  const showPushSetting = isTalkToUsPushAvailable && (pushPermitted || pushEnabled);
   const [updatingPush, setUpdatingPush] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
+  const pushNote = pushStatus || (
+    policyReady && !pushPermitted && pushEnabled
+      ? "Talk To Us notifications require an account configured to receive alerts."
+      : ""
+  );
 
   async function handlePushChange(enabled) {
+    if (enabled && !pushPermitted) return;
     setUpdatingPush(true);
     setPushStatus("");
     try {
@@ -123,7 +129,7 @@ export default function UserSettings() {
             )}
           </TouchableOpacity>
         </View>
-        {canManagePush ? (
+        {showPushSetting ? (
           <View style={styles.section}>
             <View style={styles.card}>
               <View style={styles.pushRow}>
@@ -135,7 +141,7 @@ export default function UserSettings() {
                   value={pushEnabled}
                 />
               </View>
-              {pushStatus ? <Text accessibilityLiveRegion="polite" style={styles.pushNote}>{pushStatus}</Text> : null}
+              {pushNote ? <Text accessibilityLiveRegion="polite" style={styles.pushNote}>{pushNote}</Text> : null}
             </View>
           </View>
         ) : null}

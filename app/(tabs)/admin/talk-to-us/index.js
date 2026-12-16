@@ -7,7 +7,8 @@ import {
   enquiryFilterGroupCount,
   filterEnquiries,
 } from "@/src/features/talk-to-us/enquiryFilters.mjs";
-import { useEnquirySnapshot, useTalkToUsAccess } from "@/src/features/talk-to-us/enquirySnapshots";
+import { useEnquirySnapshot } from "@/src/features/talk-to-us/enquirySnapshots";
+import { useTalkToUsAccess } from "@/src/features/talk-to-us/TalkToUsAccessProvider";
 import { EnquiryNotice } from "@/src/features/talk-to-us/EnquiryNotice";
 import { TalkToUsCard } from "@/src/features/talk-to-us/TalkToUsCard";
 import { TalkToUsFilterModal } from "@/src/features/talk-to-us/TalkToUsFilterModal";
@@ -128,13 +129,21 @@ function EnquiryList() {
   );
 }
 
+const noEnquiryActions = { headerRight: () => null };
+
 export default function TalkToUsScreen() {
   const { ready, scope } = useTalkToUsAccess();
 
-  if (!ready) return <EnquiryNotice loading>Loading enquiries…</EnquiryNotice>;
-  if (!scope) return <EnquiryNotice error>Your account cannot access Talk To Us enquiries.</EnquiryNotice>;
+  if (scope) return <EnquiryList key={scope} />;
 
-  return <EnquiryList key={scope} />;
+  return (
+    <>
+      <Stack.Screen options={noEnquiryActions} />
+      {ready
+        ? <EnquiryNotice error>Your account cannot access Talk To Us enquiries.</EnquiryNotice>
+        : <EnquiryNotice loading>Loading enquiries…</EnquiryNotice>}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

@@ -1,9 +1,9 @@
 import { useRootNavigationState, useRouter, useSegments } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { firebaseProjectId } from "../../firebase";
 import { useAuth } from "../../hooks/useAuth";
-import { canOpenTalkToUs, TALK_TO_US_DETAIL_HREF } from "./enquiries.mjs";
+import { TALK_TO_US_DETAIL_HREF } from "./enquiries.mjs";
+import { useTalkToUsAccess } from "./TalkToUsAccessProvider";
 import { readTalkToUsNotificationIntent } from "./notificationIntent.mjs";
 import {
   isTalkToUsPushAvailable,
@@ -21,7 +21,7 @@ export default function TalkToUsPushCoordinator() {
   const notificationsRef = useRef(null);
   const lastHandled = useRef(null);
   const uid = user?.uid;
-  const canOpenEnquiry = canOpenTalkToUs(authState, firebaseProjectId);
+  const { ready: policyReady, scope, pushEnabled } = useTalkToUsAccess();
   const mustChangePassword = profile?.onboarding?.mustChangePassword === true;
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function TalkToUsPushCoordinator() {
   }, []);
 
   useEffect(() => {
-    if (!isTalkToUsPushAvailable || !uid || logoutInProgress) return undefined;
+    if (!isTalkToUsPushAvailable || !uid || logoutInProgress || !pushEnabled) return undefined;
     const refresh = (token) => {
       void refreshTalkToUsPushRegistration(uid, token).catch(() => {});
     };
@@ -71,7 +71,7 @@ export default function TalkToUsPushCoordinator() {
       appState.remove();
       subscription?.remove();
     };
-  }, [uid, logoutInProgress]);
+  }, [uid, logoutInProgress, pushEnabled]);
 
   useEffect(() => {
     if (!pending || !rootNavigation?.key || !ready || logoutInProgress) return;
@@ -79,9 +79,9 @@ export default function TalkToUsPushCoordinator() {
       if (rootGroup !== "(auth)") router.replace("/signin");
       return;
     }
-    if (rootGroup === "(auth)" || rootGroup === "onboarding" || mustChangePassword) return;
+    if (rootGroup === "(auth)" || rootGroup === "onboarding" || mustChangePassword || !policyReady) return;
 
-    if (canOpenEnquiry) {
+    if (scope) {
       router.push(
         {
           pathname: TALK_TO_US_DETAIL_HREF,
@@ -103,7 +103,7 @@ export default function TalkToUsPushCoordinator() {
       }).catch(() => {});
     }
   }, [
-    canOpenEnquiry, logoutInProgress, mustChangePassword, pending,
+    policyReady, scope, logoutInProgress, mustChangePassword, pending,
     ready, rootGroup, rootNavigation?.key, router, uid,
   ]);
 
