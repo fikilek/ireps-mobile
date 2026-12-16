@@ -136,6 +136,35 @@ export function serviceProviderListMessage() {
    AN INVITATION  (AU-R001 9)
    ===================================================== */
 
+export function officeInvitationMessage(error) {
+  const code = callableCode(error);
+  const reason = callableText(error);
+
+  if (code === "already-exists") {
+    return {
+      title: "Email already used",
+      message: "An iREPS account already uses this email. Check Users for its status. If it is active, the user can sign in with the password they set.",
+    };
+  }
+
+  if (code === "invalid-argument") {
+    return {
+      title: "Check the form",
+      message: reason || "Check the name, surname and sign-in email.",
+    };
+  }
+
+  if (code === "resource-exhausted") return TOO_MANY;
+
+  if (reason && ["aborted", "failed-precondition", "permission-denied", "unavailable"].includes(code)) {
+    return { title: "Invitation failed", message: reason };
+  }
+
+  if (isNetworkFailure(error)) return NO_CONNECTION;
+
+  return { title: "Invitation failed", message: TRY_AGAIN_AND_REPORT };
+}
+
 // The one-time password is shown once, here, to whoever sent the invitation. iREPS cannot email it,
 // so this window is the only place it ever appears.
 export function invitationSentMessage({ role, name, email, oneTimePassword }) {

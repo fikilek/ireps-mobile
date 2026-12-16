@@ -6,6 +6,7 @@ import { Alert, Keyboard, ScrollView, Share, StyleSheet, Text, View } from "reac
 import { Button, Dialog, Divider, Portal, TextInput } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { officeInvitationMessage } from "@/src/features/auth/authMessages";
 import { firebaseProjectId, functions } from "@/src/firebase";
 import { useAuth } from "@/src/hooks/useAuth";
 import { FORM_TEXT } from "../../../../src/theme/formColors";
@@ -74,8 +75,9 @@ export default function CreateAdminScreen() {
       setError("");
       setCanFinish(false);
       setPendingEmail(email);
-    } catch {
-      Alert.alert("Command Error", "Could not complete the invitation.");
+    } catch (error) {
+      const { title, message } = officeInvitationMessage(error);
+      Alert.alert(title, message);
     }
   }
 

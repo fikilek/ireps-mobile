@@ -6,6 +6,7 @@ import {
   PASSWORD_MIN_LENGTH,
   changePasswordMessage,
   invitationSentMessage,
+  officeInvitationMessage,
   passwordProblem,
   passwordResetMessage,
   passwordResetSentMessage,
@@ -15,6 +16,21 @@ import {
 } from "./authMessages.js";
 
 const fbError = (code, message = "") => ({ code, message });
+
+test("an office invitation explains an existing account and shows what to do", () => {
+  const conflict = officeInvitationMessage(fbError("functions/already-exists", "Duplicate email"));
+  assert.equal(conflict.title, "Email already used");
+  assert.match(conflict.message, /account already uses this email/);
+  assert.match(conflict.message, /Check Users.*sign in/);
+});
+
+test("an office invitation shows the supported reason and protects internal error details", () => {
+  const reason = "An invitation is already in progress for this email. Please try again.";
+  assert.equal(officeInvitationMessage(fbError("functions/aborted", reason)).message, reason);
+  const internal = officeInvitationMessage(fbError("functions/internal", "private implementation detail"));
+  assert.match(internal.message, /try again/i);
+  assert.doesNotMatch(internal.message, /private implementation detail/);
+});
 
 test("the password standard is eight characters", () => {
   assert.equal(PASSWORD_MIN_LENGTH, 8);
