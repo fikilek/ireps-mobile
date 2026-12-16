@@ -180,6 +180,7 @@ export default {
       appEnvLabel: variant.label,
       appEnvColor: variant.adaptiveIconBackground,
       talkToUsPushConfigured,
+      talkToUsPushReleased: false,
       googleMapsApiKey: "AIzaSyAxgD1BOhVPXgDAYCK_ZG8Gj6CZPRgiHiw",
       eas: {
         projectId: "bf458047-0b33-4123-8a11-eea44fce56c2",

@@ -11,9 +11,13 @@ const registration = httpsCallable(functions, "setTalkToUsPushRegistration");
 let notificationsModule;
 let pendingRegistration = Promise.resolve();
 
-export const isTalkToUsPushAvailable =
+const hasTalkToUsPushConfiguration =
   Platform.OS === "android" &&
   Constants.expoConfig?.extra?.talkToUsPushConfigured === true;
+
+export const isTalkToUsPushAvailable =
+  hasTalkToUsPushConfiguration &&
+  Constants.expoConfig?.extra?.talkToUsPushReleased === true;
 
 export function loadTalkToUsNotifications() {
   if (!isTalkToUsPushAvailable) return Promise.resolve(null);
@@ -147,6 +151,6 @@ export function refreshTalkToUsPushRegistration(uid, rotatedToken) {
 }
 
 export function revokeTalkToUsPushBeforeSignOut(uid) {
-  if (!uid || !isTalkToUsPushAvailable) return Promise.resolve();
+  if (!uid || !hasTalkToUsPushConfiguration) return Promise.resolve();
   return queueRegistration(() => removeRegistration(uid));
 }
