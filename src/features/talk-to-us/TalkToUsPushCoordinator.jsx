@@ -13,7 +13,7 @@ import {
 
 export default function TalkToUsPushCoordinator() {
   const authState = useAuth();
-  const { ready, user, profile, logoutInProgress } = authState;
+  const { ready, user, profile, logoutInProgress, isSales } = authState;
   const router = useRouter();
   const rootNavigation = useRootNavigationState();
   const rootGroup = useSegments()[0];
@@ -81,7 +81,7 @@ export default function TalkToUsPushCoordinator() {
       return;
     }
     if (rootGroup === "(auth)" || !policyReady) return;
-    if (scope && rootGroup !== "talk-to-us") return;
+    if (scope && isSales && rootGroup !== "talk-to-us") return;
 
     if (scope) {
       router.push(
@@ -106,7 +106,7 @@ export default function TalkToUsPushCoordinator() {
     }
   }, [
     policyReady, scope, logoutInProgress, mustChangePassword, pending,
-    ready, rootGroup, rootNavigation?.key, router, uid,
+    ready, rootGroup, rootNavigation?.key, router, uid, isSales,
   ]);
 
   return null;

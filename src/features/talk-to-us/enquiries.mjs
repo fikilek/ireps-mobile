@@ -34,7 +34,7 @@ export function isEligibleForTalkToUs(authState, projectId) {
     projects.has(projectId) &&
     profile?.accountStatus === "ACTIVE" &&
     profile.employment?.serviceProvider?.id === "smarsId" &&
-    profile.employment.role === "SALES",
+    (profile.employment.role === "SALES" || profile.employment.role === "SPU"),
   );
 }
 

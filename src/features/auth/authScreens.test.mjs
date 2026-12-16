@@ -102,11 +102,13 @@ test("a password that changed is never reported as a failure", () => {
   assert.doesNotMatch(saveBlock, /router\.replace/);
 });
 
-test("Admin and Sales use a private setup link and cancel only the issued invitation", () => {
+test("Admin and Sales share a private setup link and Cancel only dismisses the result", () => {
   assert.match(officeInviteSource, /Share setup link/);
   assert.match(officeInviteSource, /Share\.share\(/);
   assert.match(officeInviteSource, /dismissable=\{false\} dismissableBackButton=\{false\}/);
-  assert.match(officeInviteSource, /cancelInvitation\(\{ uid: issued\.uid, invitationId: issued\.invitationId \}\)/);
+  assert.match(officeInviteSource, /onPress=\{dismissResult\}[^>]*>\s*Cancel/);
+  assert.match(officeInviteSource, /onPress=\{finishResult\}[^>]*>\s*Done/);
+  assert.doesNotMatch(officeInviteSource, /cancelOfficeInvitation|cancelPendingInvitation/);
   assert.doesNotMatch(officeInviteSource, /oneTimePassword|useInviteAdminMutation/);
   for (const source of [layoutSource, signinSource, changePasswordSource]) {
     assert.doesNotMatch(source, /officeInvitationSetup|setupToken/);

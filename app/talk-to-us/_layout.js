@@ -1,5 +1,6 @@
 import { useAuth } from "@/src/hooks/useAuth";
 import { useSignoutMutation } from "@/src/redux/authApi";
+import { HeaderBackButton } from "@react-navigation/elements";
 import { Redirect, Stack, useRouter } from "expo-router";
 import { Button, IconButton } from "react-native-paper";
 import { View } from "react-native";
@@ -9,12 +10,12 @@ import { TALK_TO_US_SETTINGS_HREF } from "@/src/features/talk-to-us/enquiries.mj
 export const unstable_settings = { initialRouteName: "index" };
 
 export default function TalkToUsLayout() {
-  const { ready, isSales, profile } = useAuth();
+  const { ready, isSales, isSPU, profile } = useAuth();
   const router = useRouter();
   const [signout, { isLoading: signingOut }] = useSignoutMutation();
 
   if (!ready) return null;
-  if (!isSales) return <Redirect href="/signin" />;
+  if (!isSales && !isSPU) return <Redirect href="/signin" />;
   if (profile?.accountStatus !== "ACTIVE" || profile.employment?.serviceProvider?.id !== "smarsId") {
     return (
       <View>
@@ -40,7 +41,13 @@ export default function TalkToUsLayout() {
         options={{
           title: "Talk To Us",
           headerTitleAlign: "left",
-          headerLeft: () => (
+          headerLeft: ({ tintColor }) => isSPU ? (
+            <HeaderBackButton
+              accessibilityLabel="Back to Admin"
+              tintColor={tintColor}
+              onPress={() => router.dismissTo("/(tabs)/admin")}
+            />
+          ) : (
             <IconButton
               icon="account-circle-outline"
               size={23}

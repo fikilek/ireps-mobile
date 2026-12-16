@@ -21,11 +21,13 @@ function activeAuthState(role = "SALES", serviceProviderId = "smarsId") {
   };
 }
 
-test("Talk To Us permission lookup is exclusive to active SMARS SALES", () => {
+test("Talk To Us eligibility requires active SMARS SPU or SALES in each supported project", () => {
   for (const project of ["ireps2", "ireps-test", "ireps-5c3e9"]) {
-    assert.equal(isEligibleForTalkToUs(activeAuthState(), project), true);
+    assert.equal(isEligibleForTalkToUs(activeAuthState("SALES"), project), true);
+    assert.equal(isEligibleForTalkToUs(activeAuthState("SPU"), project), true);
+    assert.equal(isEligibleForTalkToUs(activeAuthState("SPU", "outside-smars"), project), false);
   }
-  for (const role of ["SPU", "ADM", "MNG", "SPV", "FWR", "GST"]) {
+  for (const role of ["ADM", "MNG", "SPV", "FWR", "GST"]) {
     assert.equal(isEligibleForTalkToUs(activeAuthState(role), "ireps2"), false);
   }
   assert.equal(isEligibleForTalkToUs(activeAuthState("SALES", "other"), "ireps2"), false);

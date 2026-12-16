@@ -11,7 +11,6 @@ import { useAuth } from "@/src/hooks/useAuth";
 import { FORM_TEXT } from "../../../../src/theme/formColors";
 
 const inviteOfficeUser = httpsCallable(functions, "inviteAdminUser");
-const cancelInvitation = httpsCallable(functions, "cancelOfficeInvitation");
 const setupOrigin = {
   ireps2: "https://ireps2.web.app",
   "ireps-test": "https://ireps-test.web.app",
@@ -32,7 +31,7 @@ export default function CreateAdminScreen() {
   const roleLabel = role === "SALES" ? "Sales" : "Administrator";
   const invitation = useRef(null);
   const [pendingEmail, setPendingEmail] = useState(null);
-  const [operation, setOperation] = useState(null);
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
   const [canFinish, setCanFinish] = useState(false);
   const canInvite = isSPU && profile?.accountStatus === "ACTIVE" &&
@@ -56,16 +55,12 @@ export default function CreateAdminScreen() {
         surname: values.surname.trim(),
         role,
       });
-      if (
-        typeof data?.uid !== "string" || !data.uid ||
-        typeof data.invitationId !== "string" || !data.invitationId ||
-        !validSetupLink(data.setupUrl)
-      ) {
+      if (!validSetupLink(data?.setupUrl)) {
         throw new Error("Invitation setup link unavailable.");
       }
 
       // Keep the bearer link in memory solely for the native share sheet.
-      invitation.current = { uid: data.uid, invitationId: data.invitationId, setupUrl: data.setupUrl };
+      invitation.current = { setupUrl: data.setupUrl, busy: false };
       setError("");
       setCanFinish(false);
       setPendingEmail(email);
@@ -74,10 +69,17 @@ export default function CreateAdminScreen() {
     }
   };
 
-  function closeResult() {
+  function dismissResult() {
+    if (invitation.current?.busy) return false;
     invitation.current = null;
     setPendingEmail(null);
-    router.dismissTo("/admin/users");
+    setError("");
+    setCanFinish(false);
+    return true;
+  }
+
+  function finishResult() {
+    if (dismissResult()) router.dismissTo("/admin/users");
   }
 
   async function shareSetupLink() {
@@ -85,7 +87,7 @@ export default function CreateAdminScreen() {
     if (!issued || issued.busy) return;
 
     issued.busy = true;
-    setOperation("share");
+    setSharing(true);
     setError("");
     try {
       const { action } = await Share.share({
@@ -97,26 +99,7 @@ export default function CreateAdminScreen() {
       setError("Could not open sharing. Try again.");
     } finally {
       issued.busy = false;
-      setOperation(null);
-    }
-  }
-
-  async function cancelPendingInvitation() {
-    const issued = invitation.current;
-    if (!issued || issued.busy) return;
-
-    issued.busy = true;
-    setOperation("cancel");
-    setError("");
-    try {
-      const { data } = await cancelInvitation({ uid: issued.uid, invitationId: issued.invitationId });
-      if (data?.cancelled !== true) throw new Error("Invitation cancellation unconfirmed.");
-      closeResult();
-    } catch {
-      setError("Could not cancel the invitation. Try again.");
-    } finally {
-      issued.busy = false;
-      setOperation(null);
+      setSharing(false);
     }
   }
 
@@ -205,14 +188,14 @@ export default function CreateAdminScreen() {
             {error ? <Text accessibilityLiveRegion="polite" style={styles.invitationError}>{error}</Text> : null}
           </Dialog.Content>
           <Dialog.Actions style={styles.invitationActions}>
-            <Button onPress={cancelPendingInvitation} disabled={Boolean(operation)} loading={operation === "cancel"}>
+            <Button onPress={dismissResult} disabled={sharing}>
               Cancel
             </Button>
-            <Button mode="contained" onPress={shareSetupLink} disabled={Boolean(operation)} loading={operation === "share"}>
+            <Button mode="contained" onPress={shareSetupLink} disabled={sharing} loading={sharing}>
               Share setup link
             </Button>
             {canFinish && (
-              <Button onPress={closeResult} disabled={Boolean(operation)}>
+              <Button onPress={finishResult} disabled={sharing}>
                 Done
               </Button>
             )}
