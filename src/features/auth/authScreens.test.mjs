@@ -65,7 +65,7 @@ test("no screen knows an invited person's password in advance", () => {
   // Each invite hands the one-time password over, and waits to be told it was written down.
   for (const source of inviteSources) {
     assert.match(source, /invitationSentMessage\(/);
-    assert.match(source, /oneTimePassword: result\?\.oneTimePassword/);
+    assert.match(source, /oneTimePassword: (?:result\?\.|data\.)oneTimePassword/);
     assert.match(source, /I have written it down/);
   }
 });
@@ -89,7 +89,7 @@ test("the one password standard reaches the invited screens too", () => {
 test("a password that changed is never reported as a failure", () => {
   // The password change and the record of it are two steps; only the first may fail as a change.
   const saveBlock = changePasswordSource.slice(
-    changePasswordSource.indexOf("const save = async"),
+    changePasswordSource.indexOf("const currentUser = auth.currentUser"),
     changePasswordSource.indexOf("const handleSave"),
   );
 
@@ -99,6 +99,14 @@ test("a password that changed is never reported as a failure", () => {
 
   // The app moves the person on once the demand is cleared; the screen does not route by itself.
   assert.doesNotMatch(saveBlock, /router\.replace/);
+});
+
+test("a new office invitation goes through Change Password and then signs in afresh", () => {
+  assert.match(signinSource, /tryOfficeInvitationSetup\(error, email, password\)/);
+  assert.match(changePasswordSource, /finishOfficeInvitationSetup\(newPassword\.trim\(\)\)/);
+  assert.match(changePasswordSource, /Sign in with your new password/);
+  assert.match(changePasswordSource, /router\.replace\("\/signin"\)/);
+  assert.match(layoutSource, /getOfficeInvitationSetupEmail\(\).*change-password/);
 });
 
 test("the change-password screen does not claim to be only for invited managers", () => {
@@ -115,7 +123,7 @@ test("sign in names the cause and cannot hang", () => {
 
   // The wait is for the record, so it starts once the password has been accepted.
   assert.match(signinSource, /if \(!isWaitingForProfile\) return undefined;/);
-  assert.match(signinSource, /\}\)\.unwrap\(\);\s*\n\s*setIsWaitingForProfile\(true\);/);
+  assert.match(signinSource, /await signInWithEmailAndPassword\(auth, email, password\);\s*setIsWaitingForProfile\(true\);/);
 
   // Nobody is left signed in with nowhere to go, and nobody has to retype: the screen's own Reset
   // button still clears the form, but signing in does not.

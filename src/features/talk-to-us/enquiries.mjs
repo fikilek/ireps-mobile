@@ -1,11 +1,11 @@
 export const TALK_TO_US_COLLECTION = "talk_to_us_enquiries";
 export const TALK_TO_US_ACCESS_COLLECTION = "talk_to_us_access";
 export const TALK_TO_US_ACCESS_DENIED = Object.freeze({ accessEnabled: false, pushEnabled: false });
-export const TALK_TO_US_LIST_HREF = "/(tabs)/admin/talk-to-us";
-export const TALK_TO_US_DETAIL_HREF = "/(tabs)/admin/talk-to-us/[enquiryId]";
+export const TALK_TO_US_LIST_HREF = "/talk-to-us";
+export const TALK_TO_US_DETAIL_HREF = "/talk-to-us/[enquiryId]";
+export const TALK_TO_US_SETTINGS_HREF = "/talk-to-us/account-settings";
 
 const projects = new Set(["ireps2", "ireps-test", "ireps-5c3e9"]);
-const smarsRoles = new Set(["SPU", "ADM"]);
 const reasonLabels = new Map([
   ["discussion", "Request a discussion"],
   ["demo", "Request an iREPS demonstration"],
@@ -34,7 +34,7 @@ export function isEligibleForTalkToUs(authState, projectId) {
     projects.has(projectId) &&
     profile?.accountStatus === "ACTIVE" &&
     profile.employment?.serviceProvider?.id === "smarsId" &&
-    smarsRoles.has(profile.employment.role),
+    profile.employment.role === "SALES",
   );
 }
 

@@ -1,5 +1,3 @@
-import { TALK_TO_US_LIST_HREF } from "@/src/features/talk-to-us/enquiries.mjs";
-import { useTalkToUsAccess } from "@/src/features/talk-to-us/TalkToUsAccessProvider";
 import { useAuth } from "@/src/hooks/useAuth";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -34,7 +32,6 @@ function Card({ title, subtitle, onPress, disabled }) {
 export default function AdminDashboard() {
   const router = useRouter();
   const authState = useAuth();
-  const { scope: talkToUsScope } = useTalkToUsAccess();
   const { isSPU, isADM, isMNG, isSPV, isFWR } = authState;
 
   const fieldWorkorderActor = isSPV || isFWR;
@@ -192,16 +189,7 @@ export default function AdminDashboard() {
         </Section>
       )}
 
-      {talkToUsScope && (
-        <Section title="Sales">
-          <Card
-            title="Talk To Us"
-            subtitle="View website enquiries"
-            disabled={isNavigating}
-            onPress={() => handleNavigate(TALK_TO_US_LIST_HREF)}
-          />
-        </Section>
-      )}
+
     </ScrollView>
   );
 }

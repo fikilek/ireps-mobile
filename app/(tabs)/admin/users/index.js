@@ -44,7 +44,7 @@ export default function UsersListScreen() {
   const { data: users = [], isLoading, error } = useGetUsersQuery();
   const [updateProfile] = useUpdateProfileMutation();
 
-  const roleOptions = ["ALL", "SPU", "ADM", "MNG", "SPV", "FWR"];
+  const roleOptions = ["ALL", "SPU", "ADM", "SALES", "MNG", "SPV", "FWR"];
 
   const onboardingOptions = useMemo(() => {
     const values = [
@@ -271,16 +271,27 @@ export default function UsersListScreen() {
         </Pressable>
 
         <View style={styles.actions}>
-          {isSPU && (
-            <Button
-              mode="contained"
-              compact
-              onPress={() => router.push("/admin/users/create-admin")}
-              style={styles.actionBtn}
-            >
-              + Admin
-            </Button>
-          )}
+          {isSPU && profile?.accountStatus === "ACTIVE" &&
+            profile.employment?.serviceProvider?.id === "smarsId" && (
+              <>
+                <Button
+                  mode="contained"
+                  compact
+                  onPress={() => router.push("/admin/users/create-admin")}
+                  style={styles.actionBtn}
+                >
+                  + Admin
+                </Button>
+                <Button
+                  mode="contained"
+                  compact
+                  onPress={() => router.push({ pathname: "/admin/users/create-admin", params: { role: "SALES" } })}
+                  style={styles.actionBtn}
+                >
+                  + Sales
+                </Button>
+              </>
+            )}
 
           {(isSPU || isADM) && (
             <Button

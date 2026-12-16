@@ -1,6 +1,7 @@
 import { Octicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
+import { signInWithEmailAndPassword } from "firebase/auth";
 import { Formik } from "formik";
 import { useEffect, useState } from "react";
 import {
@@ -24,9 +25,10 @@ import {
   signinMessage,
 } from "../../src/features/auth/authMessages";
 import {
-  useSigninMutation,
-  useSignoutMutation,
-} from "../../src/redux/authApi";
+  clearOfficeInvitationSetup,
+  tryOfficeInvitationSetup,
+} from "../../src/features/auth/officeInvitationSetup";
+import { useSignoutMutation } from "../../src/redux/authApi";
 import { FORM_TEXT, FORM_PLACEHOLDER } from "../../src/theme/formColors";
 
 const initialValues = {
@@ -43,12 +45,12 @@ const validationSchema = object().shape({
 
 const Signin = () => {
   const router = useRouter();
-  const [signin, { isLoading: isMutationLoading }] = useSigninMutation();
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [signout] = useSignoutMutation();
   const [showPassword, setShowPassword] = useState(false);
   const [isWaitingForProfile, setIsWaitingForProfile] = useState(false);
 
-  const isLoading = isMutationLoading || isWaitingForProfile;
+  const isLoading = isSigningIn || isWaitingForProfile;
 
   // AU-R001 3: sign in never hangs. The wait starts when the password has been accepted, and it is
   // the person's record we are waiting for. If it has not arrived, the screen stops waiting, says
@@ -72,11 +74,13 @@ const Signin = () => {
   }, [isWaitingForProfile, signout]);
 
   const handleSignin = async (values) => {
+    const email = values.email.toLowerCase().trim();
+    const password = values.password.trim();
+    clearOfficeInvitationSetup();
+    setIsSigningIn(true);
+
     try {
-      await signin({
-        email: values.email.toLowerCase().trim(),
-        password: values.password.trim(),
-      }).unwrap();
+      await signInWithEmailAndPassword(auth, email, password);
 
       setIsWaitingForProfile(true);
 
@@ -93,10 +97,15 @@ const Signin = () => {
       // case the wait runs out.
     } catch (error) {
       setIsWaitingForProfile(false);
-      console.log("handleSignin ---error", error?.code, error?.message);
+      if (await tryOfficeInvitationSetup(error, email, password)) {
+        router.replace("/onboarding/change-password");
+        return;
+      }
 
       const { title, message } = signinMessage(error);
       Alert.alert(title, message);
+    } finally {
+      setIsSigningIn(false);
     }
   };
 

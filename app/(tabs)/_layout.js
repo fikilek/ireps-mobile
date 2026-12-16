@@ -1,9 +1,16 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
+import { auth } from "@/src/firebase";
+import { useAuth } from "@/src/hooks/useAuth";
+import { TALK_TO_US_LIST_HREF } from "@/src/features/talk-to-us/enquiries.mjs";
 import AppHeader from "../../components/AppHeader";
 import MissionDiscoveryModal from "../../components/MissionDiscoveryModal";
 
 export default function TabsLayout() {
+  const { ready, user, isSales } = useAuth();
+  if (!ready || (auth.currentUser && auth.currentUser.uid !== user?.uid)) return null;
+  if (isSales) return <Redirect href={TALK_TO_US_LIST_HREF} />;
+
   const titles = {
     maps: "Maps",
     erfs: "ERFs",

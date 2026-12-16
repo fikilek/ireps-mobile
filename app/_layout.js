@@ -13,6 +13,8 @@ import { irepsPaperTheme } from "../src/theme/formColors";
 import { InstallationProvider } from "../src/context/InstallationContext";
 import { MapProvider } from "../src/context/MapContext";
 import { WarehouseProvider } from "../src/context/WarehouseContext";
+import { getOfficeInvitationSetupEmail } from "../src/features/auth/officeInvitationSetup";
+import { TALK_TO_US_LIST_HREF } from "../src/features/talk-to-us/enquiries.mjs";
 import { TalkToUsAccessProvider } from "../src/features/talk-to-us/TalkToUsAccessProvider";
 import TalkToUsPushCoordinator from "../src/features/talk-to-us/TalkToUsPushCoordinator";
 import { auth } from "../src/firebase";
@@ -46,7 +48,7 @@ const AuthGate = memo(function AuthGate() {
     isLoading: reduxLoading,
     isADM,
     isMNG,
-    isSPU,
+    isSales,
     logoutInProgress,
   } = useAuth();
 
@@ -74,6 +76,7 @@ const AuthGate = memo(function AuthGate() {
     const activeWorkbase = profile?.access?.activeWorkbase || null;
 
     if (!user) {
+      if (getOfficeInvitationSetupEmail() && inOnboardingGroup && segments[1] === "change-password") return;
       if (!inAuthGroup && !isAtWelcome) {
         router.replace("/signin");
       }
@@ -87,6 +90,11 @@ const AuthGate = memo(function AuthGate() {
       if (rootSegment !== "onboarding" || segments[1] !== "change-password") {
         router.replace("/onboarding/change-password");
       }
+      return;
+    }
+
+    if (isSales) {
+      if (rootSegment !== "talk-to-us") router.replace(TALK_TO_US_LIST_HREF);
       return;
     }
 
@@ -149,6 +157,10 @@ const AuthGate = memo(function AuthGate() {
     segments,
     isLayoutReady,
     logoutInProgress,
+    isADM,
+    isMNG,
+    isSales,
+    router,
   ]);
 
   const showOverlay =
@@ -167,7 +179,7 @@ const AuthGate = memo(function AuthGate() {
 
 const InformalErfQueueSyncCoordinator = memo(
   function InformalErfQueueSyncCoordinator() {
-    const { user, profile, status, logoutInProgress } = useAuth();
+    const { user, profile, status, logoutInProgress, isSales } = useAuth();
 
     const agentUid = user?.uid || null;
     const agentName =
@@ -178,6 +190,7 @@ const InformalErfQueueSyncCoordinator = memo(
     useEffect(() => {
       if (
         logoutInProgress ||
+        isSales ||
         !agentUid ||
         !["COMPLETE", "COMPLETED"].includes(String(status || "").toUpperCase())
       ) {
@@ -192,6 +205,7 @@ const InformalErfQueueSyncCoordinator = memo(
       agentUid,
       agentName,
       logoutInProgress,
+      isSales,
       status,
     ]);
 
@@ -201,7 +215,7 @@ const InformalErfQueueSyncCoordinator = memo(
 
 const MeterDiscoveryQueueSyncCoordinator = memo(
   function MeterDiscoveryQueueSyncCoordinator() {
-    const { user, profile, status, logoutInProgress } = useAuth();
+    const { user, profile, status, logoutInProgress, isSales } = useAuth();
 
     const agentUid = user?.uid || null;
     const agentName =
@@ -212,6 +226,7 @@ const MeterDiscoveryQueueSyncCoordinator = memo(
     useEffect(() => {
       if (
         logoutInProgress ||
+        isSales ||
         !agentUid ||
         !["COMPLETE", "COMPLETED"].includes(String(status || "").toUpperCase())
       ) {
@@ -226,6 +241,7 @@ const MeterDiscoveryQueueSyncCoordinator = memo(
       agentUid,
       agentName,
       logoutInProgress,
+      isSales,
       status,
     ]);
 

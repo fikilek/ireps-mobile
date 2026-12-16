@@ -23,8 +23,8 @@ import {
 export const WarehouseContext = createContext(null);
 
 export const WarehouseProvider = ({ children }) => {
-  const { isAuthenticated, logoutInProgress } = useAuth();
-  const sessionActive = isAuthenticated && !logoutInProgress;
+  const { isAuthenticated, logoutInProgress, isSales } = useAuth();
+  const sessionActive = isAuthenticated && !logoutInProgress && !isSales;
   const { geoState } = useGeo();
   const { selectedLm, selectedWard } = geoState || {};
 

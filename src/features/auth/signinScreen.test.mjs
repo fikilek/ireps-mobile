@@ -26,7 +26,7 @@ test("sign in cannot spin forever", () => {
 
   // The wait is for the person's record, so it starts once the password has been accepted.
   assert.match(signinSource, /if \(!isWaitingForProfile\) return undefined;/);
-  assert.match(signinSource, /\}\)\.unwrap\(\);\s*\n\s*setIsWaitingForProfile\(true\);/);
+  assert.match(signinSource, /await signInWithEmailAndPassword\(auth, email, password\);\s*setIsWaitingForProfile\(true\);/);
 
   // Nobody is left signed in with nowhere to go.
   assert.match(signinSource, /text: "Sign out"/);
@@ -47,8 +47,9 @@ test("a token refresh is never reported as a failed sign in", () => {
   assert.doesNotMatch(handler, /resetForm/);
 });
 
-test("the sign-in error kept in Redux is a plain value", () => {
-  assert.match(authApiSource, /function plainAuthError\(/);
-  assert.match(authApiSource, /return \{ error: plainAuthError\(error, "Sign in failed\."\) \};/);
-  assert.doesNotMatch(authApiSource, /console\.log\(`signin ----signn error`\);/);
+test("sign-in credentials and the office invite result stay outside Redux", () => {
+  assert.doesNotMatch(signinSource, /useSigninMutation/);
+  assert.doesNotMatch(authApiSource, /signin: builder|inviteAdmin: builder/);
+  assert.match(signinSource, /tryOfficeInvitationSetup\(error, email, password\)/);
+  assert.match(signinSource, /router.replace\("\/onboarding\/change-password"\)/);
 });

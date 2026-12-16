@@ -10,7 +10,6 @@ import {
   reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
-  signInWithEmailAndPassword,
   signOut,
   updateEmail,
   updatePassword,
@@ -239,29 +238,6 @@ export const authApi = createApi({
         } catch (error) {
           console.log("getSignupServiceProviders ----error", error?.code);
           return { error: plainAuthError(error, "Could not load the service providers.") };
-        }
-      },
-    }),
-
-    /* =====================================================
-       SIGN IN
-       ===================================================== */
-    signin: builder.mutation({
-      async queryFn({ email, password }) {
-        try {
-          const signinResult = await signInWithEmailAndPassword(
-            auth,
-            email,
-            password,
-          );
-          // console.log(`signin ----signinResult`, signinResult);
-
-          return { data: true };
-        } catch (error) {
-          // AU-R001 7.1: the code travels to the screen so it can name the cause. The Firebase error
-          // itself is an Error object and must not be put into Redux.
-          console.log(`signin ----error`, error?.code);
-          return { error: plainAuthError(error, "Sign in failed.") };
         }
       },
     }),
@@ -638,37 +614,6 @@ export const authApi = createApi({
     }),
 
     /* =====================================================
-        INVITE ADMIN (SPU ONLY)
-       ===================================================== */
-    inviteAdmin: builder.mutation({
-      async queryFn({ email, name, surname }) {
-        try {
-          // 🎯 ALIGNMENT: Must match the deployed function name exactly
-          const fn = httpsCallable(functions, "inviteAdminUser");
-
-          const res = await fn({
-            email,
-            name,
-            surname,
-          });
-
-          return { data: res.data };
-        } catch (error) {
-          console.error("❌ [AUTH API]: Admin Invite Failed", error);
-          return {
-            error: {
-              status: "CUSTOM_ERROR",
-              message: error?.message || "Admin appointment failed",
-            },
-          };
-        }
-      },
-      // 🚀 THE FRESHNESS TRIGGER:
-      // This tells Redux to refetch the users list so the new ADM appears immediately.
-      invalidatesTags: ["User"],
-    }),
-
-    /* =====================================================
        INVITE SPV (MNG ONLY)
        ===================================================== */
     inviteSpv: builder.mutation({
@@ -728,7 +673,6 @@ export const {
   useGetAuthStateQuery,
   useGetSignupServiceProvidersQuery,
   useSignupMutation,
-  useSigninMutation,
   useSendPasswordResetMutation,
   useSignoutMutation,
   useUpdateProfileMutation,
@@ -741,7 +685,6 @@ export const {
   useUpdatePasswordMutation,
   useCreateAdminUserMutation,
   useInviteMngMutation,
-  useInviteAdminMutation,
   useInviteSpvMutation,
   useAuthorizeFwrMutation,
 } = authApi;

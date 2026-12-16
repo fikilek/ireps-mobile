@@ -75,11 +75,13 @@ export default function TalkToUsPushCoordinator() {
 
   useEffect(() => {
     if (!pending || !rootNavigation?.key || !ready || logoutInProgress) return;
+    if (rootGroup === "onboarding" || mustChangePassword) return;
     if (!uid) {
       if (rootGroup !== "(auth)") router.replace("/signin");
       return;
     }
-    if (rootGroup === "(auth)" || rootGroup === "onboarding" || mustChangePassword || !policyReady) return;
+    if (rootGroup === "(auth)" || !policyReady) return;
+    if (scope && rootGroup !== "talk-to-us") return;
 
     if (scope) {
       router.push(

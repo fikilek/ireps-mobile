@@ -24,6 +24,7 @@ export const useAuth = () => {
     role,
     isSPU: role === "SPU",
     isADM: role === "ADM",
+    isSales: role === "SALES",
     isMNG: role === "MNG",
     isSPV: role === "SPV",
     isFWR: role === "FWR",

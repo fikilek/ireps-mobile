@@ -1,17 +1,28 @@
-import { useRouter } from "expo-router";
+import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { httpsCallable } from "firebase/functions";
 import { Formik } from "formik";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, Divider, TextInput } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { invitationSentMessage } from "../../../../src/features/auth/authMessages";
-// 🎯 Using the specific ADM mutation
-import { useInviteAdminMutation } from "../../../../src/redux/authApi";
+import { functions } from "@/src/firebase";
+import { useAuth } from "@/src/hooks/useAuth";
 import { FORM_TEXT } from "../../../../src/theme/formColors";
+
+const inviteOfficeUser = httpsCallable(functions, "inviteAdminUser");
 
 export default function CreateAdminScreen() {
   const router = useRouter();
-  const [inviteAdmin, { isLoading: isInviting }] = useInviteAdminMutation();
+  const { role: requestedRole } = useLocalSearchParams();
+  const { isSPU, profile, ready } = useAuth();
+  const role = requestedRole === "SALES" ? "SALES" : "ADM";
+  const roleLabel = role === "SALES" ? "Sales" : "Administrator";
+  const canInvite = isSPU && profile?.accountStatus === "ACTIVE" &&
+    profile.employment?.serviceProvider?.id === "smarsId";
+
+  if (!ready) return null;
+  if (!canInvite) return <Redirect href="/admin/users" />;
 
   const handleSubmit = async (values) => {
     // 🛡️ FORM VALIDATION
@@ -20,46 +31,43 @@ export default function CreateAdminScreen() {
     }
 
     try {
-      // 🚀 THE SOVEREIGN STRIKE
-      // Cloud function handles 'smars' and 'ALL' assignment behind the scenes
       const email = values.email.toLowerCase().trim();
-
-      const result = await inviteAdmin({
+      const { data } = await inviteOfficeUser({
         email,
-        name: values.name,
-        surname: values.surname,
-      }).unwrap();
+        name: values.name.trim(),
+        surname: values.surname.trim(),
+        role,
+      });
+      if (!data?.oneTimePassword) throw new Error("Invitation credential missing.");
 
       // AU-R001 9: the one-time password is shown once, now, and the screen stays put until it has
       // been read.
       const { title, message } = invitationSentMessage({
-        role: "Administrator",
+        role: roleLabel,
         name: values.name,
         email,
-        oneTimePassword: result?.oneTimePassword,
+        oneTimePassword: data.oneTimePassword,
       });
 
       Alert.alert(title, message, [
         { text: "I have written it down", onPress: () => router.back() },
       ]);
-    } catch (err) {
-      Alert.alert(
-        "Command Error",
-        err?.message || "Could not appoint administrator",
-      );
+    } catch {
+      Alert.alert("Command Error", "Could not complete the invitation.");
     }
   };
 
   return (
     <SafeAreaView style={styles.safe}>
+      <Stack.Screen options={{ title: role === "SALES" ? "Create Sales User" : "Create Admin User" }} />
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.sovereignLabel}>Appoint Administrator (ADM)</Text>
+        <Text style={styles.sovereignLabel}>Appoint {roleLabel} ({role})</Text>
 
         <Formik
           initialValues={{ email: "", name: "", surname: "" }}
           onSubmit={handleSubmit}
         >
-          {({ handleChange, handleSubmit, values }) => (
+          {({ handleChange, handleSubmit, isSubmitting, values }) => (
             <View style={styles.form}>
               {/* IDENTITY INPUTS */}
               <TextInput
@@ -95,7 +103,9 @@ export default function CreateAdminScreen() {
               <View style={styles.privilegeBox}>
                 <Text style={styles.boxLabel}>Operational Jurisdiction</Text>
                 <View style={styles.infoRow}>
-                  <Text style={styles.infoText}>GLOBAL ACCESS (ALL LMs)</Text>
+                  <Text style={styles.infoText}>
+                    {role === "SALES" ? "TALK TO US" : "GLOBAL ACCESS (ALL LMs)"}
+                  </Text>
                 </View>
 
                 <Text style={[styles.boxLabel, { marginTop: 12 }]}>
@@ -109,7 +119,8 @@ export default function CreateAdminScreen() {
               <Button
                 mode="contained"
                 onPress={handleSubmit}
-                loading={isInviting}
+                loading={isSubmitting}
+                disabled={isSubmitting}
                 style={styles.submitBtn}
                 labelStyle={{ fontWeight: "900" }}
               >

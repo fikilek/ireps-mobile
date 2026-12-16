@@ -424,7 +424,7 @@ test("TB-R052 sign-out ends the connections kept for 24 hours", () => {
 
 test("TB-R052 a session that ends without Sign out also ends the kept connections", async () => {
   const authSource = await read("./authApi.js");
-  const lifecycle = authSource.slice(authSource.indexOf("getAuthState: builder.query"), authSource.indexOf("signin: builder"));
+  const lifecycle = authSource.slice(authSource.indexOf("getAuthState: builder.query"), authSource.indexOf("sendPasswordReset: builder"));
   assert.match(lifecycle, /onCacheEntryAdded\(_, \{ updateCachedData, cacheEntryRemoved, dispatch \}\)/);
   assert.match(lifecycle, /if \(wasSignedIn && !logoutInProgress\) \{\s*resetAuthenticatedApiStates\(dispatch\)/);
   assert.match(lifecycle, /signedInUid = user\.uid;/);

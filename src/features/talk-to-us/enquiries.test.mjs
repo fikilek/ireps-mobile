@@ -10,7 +10,7 @@ import {
   talkToUsReasonLabel,
 } from "./enquiries.mjs";
 
-function activeAuthState(role = "SPU", serviceProviderId = "smarsId") {
+function activeAuthState(role = "SALES", serviceProviderId = "smarsId") {
   return {
     ready: true,
     user: { uid: "test-user" },
@@ -21,16 +21,14 @@ function activeAuthState(role = "SPU", serviceProviderId = "smarsId") {
   };
 }
 
-test("Talk To Us permission lookup requires an active SMARS SPU or ADM in a supported project", () => {
+test("Talk To Us permission lookup is exclusive to active SMARS SALES", () => {
   for (const project of ["ireps2", "ireps-test", "ireps-5c3e9"]) {
-    for (const role of ["SPU", "ADM"]) {
-      assert.equal(isEligibleForTalkToUs(activeAuthState(role), project), true);
-    }
+    assert.equal(isEligibleForTalkToUs(activeAuthState(), project), true);
   }
-  for (const role of ["MNG", "SPV", "FWR", "GST"]) {
+  for (const role of ["SPU", "ADM", "MNG", "SPV", "FWR", "GST"]) {
     assert.equal(isEligibleForTalkToUs(activeAuthState(role), "ireps2"), false);
   }
-  assert.equal(isEligibleForTalkToUs(activeAuthState("ADM", "other"), "ireps2"), false);
+  assert.equal(isEligibleForTalkToUs(activeAuthState("SALES", "other"), "ireps2"), false);
   assert.equal(isEligibleForTalkToUs(activeAuthState(), "ireps-website"), false);
   const state = activeAuthState();
   assert.equal(isEligibleForTalkToUs({ ...state, user: null }, "ireps2"), false);

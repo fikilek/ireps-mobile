@@ -72,7 +72,7 @@ for (const [screen, { file, base }] of Object.entries(headers)) {
 }
 
 test("Talk To Us puts the shared counts before Search and Filters in the header", () => {
-  const source = read("../../../app/(tabs)/admin/talk-to-us/index.js");
+  const source = read("../../../app/talk-to-us/index.js");
   const header = source.split("headerRight:")[1].split(") : undefined")[0];
 
   assert.match(header, /<FilterCountPods\s+totalCount=\{enquiries\.length\}\s+filteredCount=\{filtered\.length\}/);

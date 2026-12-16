@@ -77,8 +77,9 @@ export const GeoProvider = ({ children }) => {
     profile: authProfile,
     isAuthenticated,
     logoutInProgress,
+    isSales,
   } = authCtx || {};
-  const sessionActive = isAuthenticated && !logoutInProgress;
+  const sessionActive = isAuthenticated && !logoutInProgress && !isSales;
   const profile = sessionActive ? authProfile : null;
 
   const uid = readUidFromAuth(authCtx, profile);

@@ -1,4 +1,5 @@
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
+import { TALK_TO_US_LIST_HREF } from "@/src/features/talk-to-us/enquiries.mjs";
 import { useState } from "react";
 import { Button, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useCreateServiceProviderMutation } from "../src/redux/spApi";
@@ -7,13 +8,16 @@ import { useAuth } from "../src/hooks/useAuth";
 
 export default function TestScreen() {
   const router = useRouter();
-  const { user, status } = useAuth();
+  const { user, status, ready, isSales } = useAuth();
 
   const [createServiceProvider, { isLoading: isCreating }] =
     useCreateServiceProviderMutation();
 
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+
+  if (!ready) return null;
+  if (isSales) return <Redirect href={TALK_TO_US_LIST_HREF} />;
 
   // ---- TEST: createServiceProvider callable
   const testCreateServiceProvider = async () => {
