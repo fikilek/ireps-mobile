@@ -58,6 +58,7 @@ function EnquiryDetails({ enquiryId }) {
     { icon: "phone-outline", label: "Voice-call number", value: enquiry.voiceCallNumber },
     { icon: "message-outline", label: "WhatsApp number", value: enquiry.whatsAppNumber },
   ].filter(({ value }) => String(value ?? "").trim());
+  const referralSource = typeof enquiry.referralSource === "string" ? enquiry.referralSource.trim() : "";
   const hasMessage = Boolean(String(enquiry.message ?? "").trim());
   const showVoiceClip = Boolean(enquiry.voiceClip) && focused;
 
@@ -77,9 +78,15 @@ function EnquiryDetails({ enquiryId }) {
         </View>
         <Text style={styles.reason}>{talkToUsReasonLabel(enquiry.reasonCode)}</Text>
         {enquiry.otherReason && (
-          <View style={styles.otherReason}>
+          <View style={styles.contextField}>
             <Text style={styles.label}>Other reason</Text>
             <Text selectable style={styles.detailValue}>{enquiry.otherReason}</Text>
+          </View>
+        )}
+        {referralSource && (
+          <View style={styles.contextField}>
+            <Text style={styles.label}>How did you hear about iREPS?</Text>
+            <Text selectable style={styles.detailValue}>{referralSource}</Text>
           </View>
         )}
         <View style={styles.metadata}>
@@ -212,7 +219,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
-  otherReason: { marginTop: 9, gap: 4 },
+  contextField: { marginTop: 9, gap: 4 },
   metadata: {
     flexDirection: "row",
     gap: 10,
