@@ -55,7 +55,7 @@ export default function AccountSettings({ salesOnly = false }) {
     () => isTalkToUsPushEnabled(user?.uid),
     () => false,
   );
-  const showPushSetting = isTalkToUsPushAvailable && (pushPermitted || pushEnabled);
+  const showPushSetting = isTalkToUsPushAvailable && !isTalkToUsDevicePush && (pushPermitted || pushEnabled);
   const [updatingPush, setUpdatingPush] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
   const pushNote = pushStatus || (
