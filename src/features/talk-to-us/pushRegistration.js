@@ -15,6 +15,7 @@ export const TALK_TO_US_PUSH_CHANNEL = "talk-to-us";
 const channelId = TALK_TO_US_PUSH_CHANNEL;
 const deviceKeyName = "deviceKey";
 const managedDeviceIdName = "managedDeviceId";
+const receiverOptInName = "receiverOptedIn";
 const signedInStateName = "signedInState";
 const registration = httpsCallable(functions, "setTalkToUsPushRegistration");
 const refreshDevice = httpsCallable(functions, "pairSpuPushDevice");
@@ -51,11 +52,10 @@ export function loadTalkToUsNotifications() {
   notificationsModule ??= import("expo-notifications").then((notifications) => {
     notifications.setNotificationHandler({
       async handleNotification(notification) {
-        const { content } = notification.request;
-        const type = content.data?.type;
-        const isEnquiry = isTalkToUsDevicePush && deviceKey()
-          ? type === TALK_TO_US_LOCAL_PUSH_TYPE
-          : type === TALK_TO_US_PUSH_TYPE && (!isTalkToUsDevicePush || Boolean(content.title));
+        const type = notification.request.content.data?.type;
+        const isEnquiry = isTalkToUsDevicePush
+          ? type === TALK_TO_US_LOCAL_PUSH_TYPE && isTalkToUsReceiverOptedIn()
+          : type === TALK_TO_US_PUSH_TYPE;
         return {
           shouldShowBanner: isEnquiry,
           shouldShowList: isEnquiry,
@@ -89,9 +89,16 @@ export function isTalkToUsPushEnabled(uid) {
   return Boolean(uid && preferences.getString("enabledUid") === uid);
 }
 
+export function isTalkToUsReceiverOptedIn() {
+  return preferences.getBoolean(receiverOptInName) === true;
+}
+
 export function subscribeTalkToUsPush(listener) {
   const subscription = preferences.addOnValueChangedListener((key) => {
-    if (key === (isTalkToUsDevicePush ? managedDeviceIdName : "enabledUid")) listener();
+    const relevant = isTalkToUsDevicePush
+      ? key === managedDeviceIdName || key === receiverOptInName
+      : key === "enabledUid";
+    if (relevant) listener();
   });
   return () => subscription.remove();
 }
@@ -159,6 +166,23 @@ export function answerDeviceVerification(challenge, createDeviceKey) {
     preferences.remove("enabledUid");
     recordTalkToUsPushSession(auth.currentUser?.uid);
   });
+}
+
+export async function setTalkToUsReceiverOptIn(uid, enabled) {
+  requireCurrentUser(uid);
+  preferences.set(receiverOptInName, enabled);
+  if (!enabled) return false;
+
+  const notifications = await loadTalkToUsNotifications();
+  await notifications.setNotificationChannelAsync(channelId, {
+    name: "Talk To Us",
+    importance: notifications.AndroidImportance.HIGH,
+    lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
+  });
+  const current = await notifications.getPermissionsAsync();
+  const permission = current.granted ? current : await notifications.requestPermissionsAsync();
+  const channel = await notifications.getNotificationChannelAsync(channelId);
+  return Boolean(permission.granted && channel && channel.importance !== notifications.AndroidImportance.NONE);
 }
 
 export function setTalkToUsPushEnabled(uid, enabled) {

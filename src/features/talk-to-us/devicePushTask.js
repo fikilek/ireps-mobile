@@ -11,6 +11,7 @@ import {
   getRecordedTalkToUsPushSession,
   isTalkToUsDevicePush,
   isTalkToUsPushEnabled,
+  isTalkToUsReceiverOptedIn,
   loadTalkToUsNotifications,
   TALK_TO_US_PUSH_CHANNEL,
 } from "./pushRegistration";
@@ -19,7 +20,7 @@ if (isTalkToUsDevicePush && !TaskManager.isTaskDefined(TALK_TO_US_PUSH_TASK)) {
   TaskManager.defineTask(TALK_TO_US_PUSH_TASK, async ({ data, error }) => {
     if (error) return;
     const enquiryId = readTalkToUsDeviceMessage(data);
-    if (!enquiryId || !isTalkToUsPushEnabled()) return;
+    if (!enquiryId || !isTalkToUsPushEnabled() || !isTalkToUsReceiverOptedIn()) return;
     try {
       const notifications = await loadTalkToUsNotifications();
       if (!notifications) return;
@@ -36,9 +37,10 @@ if (isTalkToUsDevicePush && !TaskManager.isTaskDefined(TALK_TO_US_PUSH_TASK)) {
         getUid: () => auth.currentUser?.uid,
         getRecordedSession: getRecordedTalkToUsPushSession,
         isEnrolled: isTalkToUsPushEnabled,
+        hasOptedIn: isTalkToUsReceiverOptedIn,
         canRead: canReadTalkToUsEnquiryFromServer,
       });
-      if (!show || auth.currentUser?.uid !== uid || !isTalkToUsPushEnabled()) return;
+      if (!show || auth.currentUser?.uid !== uid || !isTalkToUsPushEnabled() || !isTalkToUsReceiverOptedIn()) return;
       await notifications.scheduleNotificationAsync({
         identifier: "talk-to-us-" + enquiryId,
         content: {

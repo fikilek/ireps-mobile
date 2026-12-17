@@ -21,9 +21,9 @@ export function recordedTalkToUsSession(uid) {
 }
 
 export async function canDisplayTalkToUsDeviceMessage({
-  enquiryId, getUid, getRecordedSession, isEnrolled, canRead,
+  enquiryId, getUid, getRecordedSession, isEnrolled, hasOptedIn, canRead,
 }) {
-  if (!isTalkToUsEnquiryId(enquiryId) || !isEnrolled()) return false;
+  if (!isTalkToUsEnquiryId(enquiryId) || !isEnrolled() || !hasOptedIn()) return false;
   const uid = getUid();
   const session = getRecordedSession();
   if (!uid) return session === recordedTalkToUsSession(null);
@@ -31,5 +31,6 @@ export async function canDisplayTalkToUsDeviceMessage({
   return await canRead(enquiryId, uid)
     && getUid() === uid
     && getRecordedSession() === session
-    && isEnrolled();
+    && isEnrolled()
+    && hasOptedIn();
 }

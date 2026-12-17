@@ -30,10 +30,12 @@ test("only confirmed signed-out, enrolled devices can post without an enquiry re
     getUid: () => undefined,
     getRecordedSession: () => recordedTalkToUsSession(null),
     isEnrolled: () => true,
+    hasOptedIn: () => true,
     canRead: () => assert.fail("no private read while signed out"),
   };
   assert.equal(await canDisplayTalkToUsDeviceMessage(environment), true);
   assert.equal(await canDisplayTalkToUsDeviceMessage({ ...environment, isEnrolled: () => false }), false);
+  assert.equal(await canDisplayTalkToUsDeviceMessage({ ...environment, hasOptedIn: () => false }), false);
   assert.equal(await canDisplayTalkToUsDeviceMessage({ ...environment, getRecordedSession: () => undefined }), false);
   assert.equal(await canDisplayTalkToUsDeviceMessage({
     ...environment, getRecordedSession: () => recordedTalkToUsSession(uid),
@@ -47,6 +49,7 @@ test("a signed-in account must have server-confirmed access to the exact enquiry
     getUid: () => uid,
     getRecordedSession: () => recordedTalkToUsSession(uid),
     isEnrolled: () => true,
+    hasOptedIn: () => true,
     canRead: (id, viewer) => {
       calls++;
       assert.equal(id, enquiryId);
@@ -55,6 +58,8 @@ test("a signed-in account must have server-confirmed access to the exact enquiry
     },
   };
   assert.equal(await canDisplayTalkToUsDeviceMessage(environment), true);
+  assert.equal(calls, 1);
+  assert.equal(await canDisplayTalkToUsDeviceMessage({ ...environment, hasOptedIn: () => false }), false);
   assert.equal(calls, 1);
   assert.equal(await canDisplayTalkToUsDeviceMessage({ ...environment, canRead: () => false }), false);
   assert.equal(await canDisplayTalkToUsDeviceMessage({
@@ -66,11 +71,13 @@ test("a signed-in account must have server-confirmed access to the exact enquiry
 test("the device and auth state must still match after the enquiry read", async () => {
   let currentUid = uid;
   let enrolled = true;
+  let optedIn = true;
   const environment = {
     enquiryId,
     getUid: () => currentUid,
     getRecordedSession: () => recordedTalkToUsSession(uid),
     isEnrolled: () => enrolled,
+    hasOptedIn: () => optedIn,
     canRead: async () => {
       currentUid = "another-account";
       return true;
@@ -82,6 +89,13 @@ test("the device and auth state must still match after the enquiry read", async 
     ...environment,
     canRead: async () => {
       enrolled = false;
+      return true;
+    },
+  }), false);
+  enrolled = true;
+  assert.equal(await canDisplayTalkToUsDeviceMessage({
+    ...environment, canRead: async () => {
+      optedIn = false;
       return true;
     },
   }), false);

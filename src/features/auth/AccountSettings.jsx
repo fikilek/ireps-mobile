@@ -4,7 +4,9 @@ import {
   isTalkToUsDevicePush,
   isTalkToUsPushAvailable,
   isTalkToUsPushEnabled,
+  isTalkToUsReceiverOptedIn,
   setTalkToUsPushEnabled,
+  setTalkToUsReceiverOptIn,
   subscribeTalkToUsPush,
 } from "@/src/features/talk-to-us/pushRegistration";
 import {
@@ -32,7 +34,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AccountSettings({ salesOnly = false }) {
   const authState = useAuth();
-  const { profile, activeWorkbase, user } = authState;
+  const { profile, activeWorkbase, user, isSales, isSPU } = authState;
   const [updateProfile, { isLoading: isUpdating }] = useUpdateProfileMutation();
   const [setActiveWorkbase] = useSetActiveWorkbaseMutation();
   const [signout, { isLoading: signingOut }] = useSignoutMutation();
@@ -52,10 +54,12 @@ export default function AccountSettings({ salesOnly = false }) {
   const { ready: policyReady, pushEnabled: pushPermitted } = useTalkToUsAccess();
   const pushEnabled = useSyncExternalStore(
     subscribeTalkToUsPush,
-    () => isTalkToUsPushEnabled(user?.uid),
+    () => isTalkToUsDevicePush ? isTalkToUsReceiverOptedIn() : isTalkToUsPushEnabled(user?.uid),
     () => false,
   );
-  const showPushSetting = isTalkToUsPushAvailable && !isTalkToUsDevicePush && (pushPermitted || pushEnabled);
+  const showPushSetting = isTalkToUsDevicePush
+    ? Boolean(user?.uid && (isSales || isSPU))
+    : isTalkToUsPushAvailable && (pushPermitted || pushEnabled);
   const [updatingPush, setUpdatingPush] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
   const pushNote = pushStatus || (
@@ -65,11 +69,13 @@ export default function AccountSettings({ salesOnly = false }) {
   );
 
   async function handlePushChange(enabled) {
-    if (enabled && !pushPermitted) return;
+    if (enabled && !isTalkToUsDevicePush && !pushPermitted) return;
     setUpdatingPush(true);
     setPushStatus("");
     try {
-      const active = await setTalkToUsPushEnabled(user.uid, enabled);
+      const active = isTalkToUsDevicePush
+        ? await setTalkToUsReceiverOptIn(user.uid, enabled)
+        : await setTalkToUsPushEnabled(user.uid, enabled);
       if (enabled && !active) {
         setPushStatus("Allow Talk To Us notifications in Android Settings.");
       }
@@ -145,6 +151,9 @@ export default function AccountSettings({ salesOnly = false }) {
                   value={pushEnabled}
                 />
               </View>
+              {isTalkToUsDevicePush && (
+                <Text style={styles.pushNote}>Show Talk To Us alerts on this phone.</Text>
+              )}
               {pushNote ? <Text accessibilityLiveRegion="polite" style={styles.pushNote}>{pushNote}</Text> : null}
             </View>
           </View>
