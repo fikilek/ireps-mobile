@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import androidx.core.content.ContextCompat
+import android.os.Build
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
@@ -44,14 +44,12 @@ class DeviceVerificationModule : Module() {
         promise.resolve(false)
       } else {
         if (receiverContext == null) {
-          ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION),
-            SmsRetriever.SEND_PERMISSION,
-            null,
-            ContextCompat.RECEIVER_EXPORTED
-          )
+          val filter = IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION)
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, SmsRetriever.SEND_PERMISSION, null, Context.RECEIVER_EXPORTED)
+          } else {
+            context.registerReceiver(receiver, filter, SmsRetriever.SEND_PERMISSION, null)
+          }
           receiverContext = context
         }
         SmsRetriever.getClient(context).startSmsRetriever()
