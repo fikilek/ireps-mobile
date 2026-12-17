@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["za.co.ireps.deviceverification.DeviceVerificationModule"]
+  }
+}

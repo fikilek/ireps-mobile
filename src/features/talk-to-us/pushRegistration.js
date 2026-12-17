@@ -17,7 +17,8 @@ const deviceKeyName = "deviceKey";
 const managedDeviceIdName = "managedDeviceId";
 const signedInStateName = "signedInState";
 const registration = httpsCallable(functions, "setTalkToUsPushRegistration");
-const pairDevice = httpsCallable(functions, "pairSpuPushDevice");
+const refreshDevice = httpsCallable(functions, "pairSpuPushDevice");
+const verifyDevice = httpsCallable(functions, "verifySpuPushDevice");
 let notificationsModule;
 let pendingRegistration = Promise.resolve();
 
@@ -134,34 +135,55 @@ async function ensureDeviceTask(notifications) {
   }
 }
 
-export function claimSpuPushDevice(code) {
+export function answerDeviceVerification(challenge, createDeviceKey) {
   return queueRegistration(async () => {
+    if (!isTalkToUsDevicePush) return;
     const notifications = await loadTalkToUsNotifications();
-    if (!isTalkToUsDevicePush || !notifications) throw new Error("Device pairing unavailable.");
-    await notifications.setNotificationChannelAsync(channelId, {
-      name: "Talk To Us",
-      importance: notifications.AndroidImportance.HIGH,
-      lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
-    });
-    const current = await notifications.getPermissionsAsync();
-    const permission = current.granted ? current : await notifications.requestPermissionsAsync();
-    const channel = await notifications.getNotificationChannelAsync(channelId);
-    if (!permission.granted || !channel || channel.importance === notifications.AndroidImportance.NONE) {
-      throw Object.assign(new Error("Notifications unavailable."), { code: "notification-permission" });
+    const { mobileNumber } = challenge;
+    let token;
+
+    try {
+      await notifications.setNotificationChannelAsync(channelId, {
+        name: "Talk To Us",
+        importance: notifications.AndroidImportance.HIGH,
+        lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
+      });
+      const permission = await notifications.getPermissionsAsync();
+      const channel = await notifications.getNotificationChannelAsync(channelId);
+      if (!permission.granted || !channel || channel.importance === notifications.AndroidImportance.NONE) {
+        await verifyDevice({ ...challenge, pushStatus: "NOTIFICATIONS_OFF" });
+        return;
+      }
+      await ensureDeviceTask(notifications);
+      token = (await notifications.getDevicePushTokenAsync()).data;
+      if (typeof token !== "string" || !token) throw new Error("No Android push address.");
+    } catch (error) {
+      if (error?.code?.startsWith("functions/")) throw error;
+      await verifyDevice({ ...challenge, pushStatus: "PUSH_UNAVAILABLE" });
+      return;
     }
 
-    await ensureDeviceTask(notifications);
-    const token = (await notifications.getDevicePushTokenAsync()).data;
-    const { data } = await pairDevice({ code, installationId: installationId(), token });
-    if (!data?.id || !isTalkToUsDeviceKey(data.deviceKey) || !/^\d{6}$/.test(data.confirmation)) {
-      throw new Error("Invalid pairing response.");
+    const previousId = preferences.getString(managedDeviceIdName);
+    const previousKey = deviceKey();
+    const credential = previousKey ?? createDeviceKey();
+    preferences.set(deviceKeyName, credential);
+    preferences.set(managedDeviceIdName, mobileNumber.slice(1));
+    try {
+      await verifyDevice({
+        ...challenge, installationId: installationId(), pushStatus: "READY", token, deviceKey: credential,
+      });
+    } catch (error) {
+      if (error?.code === "functions/permission-denied") {
+        if (previousId) preferences.set(managedDeviceIdName, previousId);
+        else preferences.remove(managedDeviceIdName);
+        if (previousKey) preferences.set(deviceKeyName, previousKey);
+        else preferences.remove(deviceKeyName);
+      }
+      throw error;
     }
-    preferences.set(deviceKeyName, data.deviceKey);
-    preferences.set(managedDeviceIdName, data.id);
     preferences.remove("registeredUid");
     preferences.remove("enabledUid");
     recordTalkToUsPushSession(auth.currentUser?.uid);
-    return data.confirmation;
   });
 }
 
@@ -230,7 +252,7 @@ export function refreshTalkToUsDeviceRegistration(rotatedToken) {
     await ensureDeviceTask(notifications);
     const token = rotatedToken ?? (await notifications.getDevicePushTokenAsync()).data;
     try {
-      await pairDevice({ id, deviceKey: key, token });
+      await refreshDevice({ id, deviceKey: key, token });
     } catch (error) {
       if (!["functions/failed-precondition", "functions/permission-denied"].includes(error?.code)) throw error;
       preferences.remove(managedDeviceIdName);

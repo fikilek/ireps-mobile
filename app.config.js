@@ -93,7 +93,9 @@ export default {
       ...(talkToUsPushConfigured
         ? {
             googleServicesFile: androidFirebasePath,
-            runtimeVersion: "sdk54-android-talk-to-us-push-v1",
+            runtimeVersion: APP_ENV === "dev"
+              ? "sdk54-android-device-verification-v2"
+              : "sdk54-android-talk-to-us-push-v1",
           }
         : {}),
       adaptiveIcon: {

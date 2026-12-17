@@ -20,7 +20,6 @@ import {
 import { object, string } from "yup";
 
 import { auth } from "../../src/firebase";
-import RegisterPushDevice from "../../src/features/talk-to-us/RegisterPushDevice";
 import {
   PROFILE_WAIT_MS,
   signinMessage,
@@ -226,7 +225,6 @@ const Signin = () => {
                   </TouchableOpacity>
                 </View>
 
-                <RegisterPushDevice />
 
                 {/* Footer */}
                 <View style={styles.footer}>

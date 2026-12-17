@@ -1,0 +1,12 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+android {
+  namespace 'za.co.ireps.deviceverification'
+}
+
+dependencies {
+  implementation 'com.google.android.gms:play-services-auth-api-phone:18.2.0'
+}
