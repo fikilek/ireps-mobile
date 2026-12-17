@@ -17,6 +17,7 @@ import { WarehouseProvider } from "../src/context/WarehouseContext";
 import { TALK_TO_US_LIST_HREF } from "../src/features/talk-to-us/enquiries.mjs";
 import { TalkToUsAccessProvider } from "../src/features/talk-to-us/TalkToUsAccessProvider";
 import TalkToUsPushCoordinator from "../src/features/talk-to-us/TalkToUsPushCoordinator";
+import { isTalkToUsDevicePush } from "../src/features/talk-to-us/pushRegistration";
 import { auth } from "../src/firebase";
 import { useAuth } from "../src/hooks/useAuth";
 import AuthBootstrap from "../src/navigation/AuthBootstrap";
@@ -68,6 +69,7 @@ const AuthGate = memo(function AuthGate() {
     if (!isLayoutReady || isLoading) return;
 
     const rootSegment = segments[0];
+    if (isTalkToUsDevicePush && rootSegment === "confirm-device") return;
     const isAtWelcome = segments.length === 0;
     const inAuthGroup = rootSegment === "(auth)";
     const inOnboardingGroup = rootSegment === "onboarding";
@@ -165,7 +167,7 @@ const AuthGate = memo(function AuthGate() {
   const showOverlay =
     logoutInProgress || !isLayoutReady || isLoading || (user && !status);
 
-  if (!showOverlay) return null;
+  if (!showOverlay || (isTalkToUsDevicePush && segments[0] === "confirm-device")) return null;
 
   return (
     <View style={styles.loadingOverlay}>

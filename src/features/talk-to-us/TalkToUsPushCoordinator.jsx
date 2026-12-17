@@ -1,5 +1,4 @@
 import { useRootNavigationState, useRouter, useSegments } from "expo-router";
-import { requireOptionalNativeModule } from "expo-modules-core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useAuth } from "../../hooks/useAuth";
@@ -7,9 +6,7 @@ import { canReadTalkToUsEnquiryFromServer } from "./devicePushAccess";
 import { TALK_TO_US_DETAIL_HREF, TALK_TO_US_LIST_HREF } from "./enquiries.mjs";
 import { useTalkToUsAccess } from "./TalkToUsAccessProvider";
 import { readTalkToUsNotificationIntent } from "./notificationIntent.mjs";
-import { readDeviceVerificationSms } from "./deviceVerificationSms.mjs";
 import {
-  answerDeviceVerification,
   isTalkToUsDevicePush,
   isTalkToUsPushAvailable,
   isTalkToUsPushEnabled,
@@ -33,35 +30,6 @@ export default function TalkToUsPushCoordinator() {
   const mustChangePassword = profile?.onboarding?.mustChangePassword === true;
   const deviceEnrolled = useSyncExternalStore(subscribeTalkToUsPush,
     () => isTalkToUsDevicePush && isTalkToUsPushEnabled(), () => false);
-
-  useEffect(() => {
-    if (!isTalkToUsDevicePush) return undefined;
-    const receiver = requireOptionalNativeModule("IrepsDeviceVerification");
-    if (!receiver) return undefined;
-
-    const listen = () => {
-      void receiver.listen().catch(() => {});
-    };
-    const incoming = receiver.addListener("onVerificationSms", ({ message }) => {
-      listen();
-      const challenge = readDeviceVerificationSms(message);
-      if (challenge) {
-        void answerDeviceVerification(challenge, () => receiver.createDeviceKey()).catch(() => {});
-      }
-    });
-    const appState = AppState.addEventListener("change", state => {
-      if (state === "active") listen();
-    });
-    const timer = setInterval(() => {
-      if (AppState.currentState === "active") listen();
-    }, 4 * 60_000);
-    listen();
-    return () => {
-      incoming.remove();
-      appState.remove();
-      clearInterval(timer);
-    };
-  }, []);
 
   useEffect(() => {
     if (!isTalkToUsPushAvailable) return undefined;

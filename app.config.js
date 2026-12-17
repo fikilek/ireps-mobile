@@ -94,7 +94,7 @@ export default {
         ? {
             googleServicesFile: androidFirebasePath,
             runtimeVersion: APP_ENV === "dev"
-              ? "sdk54-android-device-verification-v2"
+              ? "sdk54-android-sms-confirmation-v3"
               : "sdk54-android-talk-to-us-push-v1",
           }
         : {}),
@@ -105,6 +105,14 @@ export default {
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
       package: variant.androidPackage,
+      ...(APP_ENV === "dev" ? {
+        intentFilters: [{
+          action: "VIEW",
+          autoVerify: true,
+          category: ["BROWSABLE", "DEFAULT"],
+          data: [{ scheme: "https", host: "ireps2.web.app", path: "/confirm-device" }],
+        }],
+      } : {}),
       config: {
         googleMaps: {
           apiKey: "AIzaSyAxgD1BOhVPXgDAYCK_ZG8Gj6CZPRgiHiw",
