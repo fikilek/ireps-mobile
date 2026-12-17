@@ -148,12 +148,6 @@ export function answerDeviceVerification(challenge, createDeviceKey) {
         importance: notifications.AndroidImportance.HIGH,
         lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
       });
-      const permission = await notifications.getPermissionsAsync();
-      const channel = await notifications.getNotificationChannelAsync(channelId);
-      if (!permission.granted || !channel || channel.importance === notifications.AndroidImportance.NONE) {
-        await verifyDevice({ ...challenge, pushStatus: "NOTIFICATIONS_OFF" });
-        return;
-      }
       await ensureDeviceTask(notifications);
       token = (await notifications.getDevicePushTokenAsync()).data;
       if (typeof token !== "string" || !token) throw new Error("No Android push address.");
