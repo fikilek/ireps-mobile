@@ -1,7 +1,7 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { Surface, Text, useTheme } from "react-native-paper";
+import { Button, Surface, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import { readDeviceConfirmationFragment } from "../src/features/talk-to-us/deviceConfirmationLink.mjs";
@@ -13,6 +13,7 @@ const unavailable = "iREPS couldn’t confirm this device. Check your connection
 
 export default function ConfirmDevice() {
   const { "#": fragment } = useLocalSearchParams();
+  const router = useRouter();
   const { colors } = useTheme();
   const request = useRef(null);
   const [result, setResult] = useState(null);
@@ -42,6 +43,11 @@ export default function ConfirmDevice() {
   const error = !verificationModule ? "Open this link in iREPS DEV on Android."
     : !readDeviceConfirmationFragment(fragment) ? invalid : current?.message;
   const confirmed = current?.confirmed === true;
+  function dismiss() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/signin");
+  }
+
   return (
     <SafeAreaView style={[styles.page, { backgroundColor: colors.background }]}>
       <Surface style={styles.panel} elevation={1} accessibilityLiveRegion="polite">
@@ -53,6 +59,9 @@ export default function ConfirmDevice() {
           {error || (confirmed ? "Your iREPS administrator can now enable push notifications for this phone."
             : "iREPS is verifying the link and the phone’s push address.")}
         </Text>
+        {(error || confirmed) && (
+          <Button mode="contained" onPress={dismiss} style={styles.dismiss}>Dismiss</Button>
+        )}
       </Surface>
     </SafeAreaView>
   );
@@ -62,4 +71,5 @@ const styles = StyleSheet.create({
   page: { flex: 1, justifyContent: "center", padding: 24 },
   panel: { borderRadius: 16, gap: 12, padding: 24 },
   center: { textAlign: "center" },
+  dismiss: { alignSelf: "center" },
 });
