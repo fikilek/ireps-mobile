@@ -5,6 +5,11 @@ plugins {
 
 android {
   namespace 'za.co.ireps.deviceverification'
+
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
 }
 
 dependencies {
