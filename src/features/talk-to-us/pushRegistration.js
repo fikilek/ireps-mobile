@@ -33,7 +33,7 @@ export const isTalkToUsPushAvailable =
   hasTalkToUsPushConfiguration &&
   Constants.expoConfig?.extra?.talkToUsPushReleased === true;
 
-export const isTalkToUsDevicePush = isTalkToUsPushAvailable && firebaseProjectId === "ireps2";
+export const isTalkToUsDevicePush = isTalkToUsPushAvailable && ["ireps2", "ireps-test"].includes(firebaseProjectId);
 
 function deviceKey() {
   const key = preferences.getString(deviceKeyName);
@@ -146,7 +146,7 @@ async function ensureDeviceTask(notifications) {
 
 export function answerDeviceVerification(challenge, createDeviceKey) {
   return queueRegistration(async () => {
-    if (!isTalkToUsDevicePush) throw new Error("Open this link in iREPS DEV on Android.");
+    if (!isTalkToUsDevicePush) throw new Error("Open this link in the matching iREPS app on Android.");
     const notifications = await loadTalkToUsNotifications();
     await notifications.setNotificationChannelAsync(channelId, {
       name: "Talk To Us",

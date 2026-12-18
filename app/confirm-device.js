@@ -40,7 +40,7 @@ export default function ConfirmDevice() {
   }, [fragment]);
 
   const current = result?.fragment === fragment ? result : null;
-  const error = !verificationModule ? "Open this link in iREPS DEV on Android."
+  const error = !verificationModule ? "Open this link in the matching iREPS app on Android."
     : !readDeviceConfirmationFragment(fragment) ? invalid : current?.message;
   const confirmed = current?.confirmed === true;
   function dismiss() {

@@ -58,6 +58,8 @@ const firestoreProjects = {
   test: "ireps-test",
   live: "ireps-5c3e9",
 };
+const deviceConfirmationHosts = { dev: "ireps2.web.app", test: "ireps-test.web.app" };
+const deviceConfirmationHost = deviceConfirmationHosts[APP_ENV];
 const androidFirebasePath = `./firebase/android/${APP_ENV}.json`;
 const talkToUsPushConfigured = Boolean(
   firestoreProjects[APP_ENV] && existsSync(androidFirebasePath),
@@ -93,7 +95,7 @@ export default {
       ...(talkToUsPushConfigured
         ? {
             googleServicesFile: androidFirebasePath,
-            runtimeVersion: APP_ENV === "dev"
+            runtimeVersion: deviceConfirmationHost
               ? "sdk54-android-sms-confirmation-v3"
               : "sdk54-android-talk-to-us-push-v1",
           }
@@ -105,12 +107,12 @@ export default {
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
       package: variant.androidPackage,
-      ...(APP_ENV === "dev" ? {
+      ...(talkToUsPushConfigured && deviceConfirmationHost ? {
         intentFilters: [{
           action: "VIEW",
           autoVerify: true,
           category: ["BROWSABLE", "DEFAULT"],
-          data: [{ scheme: "https", host: "ireps2.web.app", path: "/confirm-device" }],
+          data: [{ scheme: "https", host: deviceConfirmationHost, path: "/confirm-device" }],
         }],
       } : {}),
       config: {

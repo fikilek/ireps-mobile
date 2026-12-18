@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "941227937262",
+    "project_id": "ireps-test",
+    "storage_bucket": "ireps-test.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:941227937262:android:4f27b559405c89b84a92ff",
+        "android_client_info": {
+          "package_name": "com.ireps.mobile.test"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRDsmHTmF7OfkjKzlpzQAxZqVOHfHfcSU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
