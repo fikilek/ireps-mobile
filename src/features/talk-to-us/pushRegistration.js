@@ -17,9 +17,11 @@ const deviceKeyName = "deviceKey";
 const managedDeviceIdName = "managedDeviceId";
 const receiverOptInName = "receiverOptedIn";
 const signedInStateName = "signedInState";
+const receiptKeyPrefix = "receipt:";
 const registration = httpsCallable(functions, "setTalkToUsPushRegistration");
 const refreshDevice = httpsCallable(functions, "pairSpuPushDevice");
 const verifyDevice = httpsCallable(functions, "verifySpuPushDevice");
+const recordReceipt = httpsCallable(functions, "recordTalkToUsPushReceipt", { timeout: 8000 });
 let notificationsModule;
 let pendingRegistration = Promise.resolve();
 
@@ -254,6 +256,48 @@ export function refreshTalkToUsDeviceRegistration(rotatedToken) {
       preferences.remove(deviceKeyName);
     }
   });
+}
+
+async function uploadTalkToUsReceipt(storageKey, receipt, credential) {
+  try {
+    const { data } = await recordReceipt({ ...receipt, deviceKey: credential });
+    if (data?.recorded === true) preferences.remove(storageKey);
+    return data?.recorded === true;
+  } catch (error) {
+    if (!["functions/permission-denied", "functions/invalid-argument"].includes(error?.code)) {
+      return false;
+    }
+    preferences.remove(storageKey);
+    return true;
+  }
+}
+
+export async function acknowledgeTalkToUsDevicePush(enquiryId, proof) {
+  const id = preferences.getString(managedDeviceIdName);
+  const credential = deviceKey();
+  if (!id || !credential || !isTalkToUsDeviceKey(proof)) return;
+  const storageKey = receiptKeyPrefix + enquiryId;
+  const receipt = { enquiryId, id, proof };
+  preferences.set(storageKey, JSON.stringify(receipt));
+  await uploadTalkToUsReceipt(storageKey, receipt, credential);
+}
+
+export async function retryTalkToUsPushReceipts() {
+  const credential = deviceKey();
+  if (!credential) return;
+  for (const storageKey of preferences.getAllKeys()) {
+    if (!storageKey.startsWith(receiptKeyPrefix)) continue;
+    const saved = preferences.getString(storageKey);
+    if (!saved) continue;
+    let receipt;
+    try {
+      receipt = JSON.parse(saved);
+    } catch {
+      preferences.remove(storageKey);
+      continue;
+    }
+    if (!await uploadTalkToUsReceipt(storageKey, receipt, credential)) break;
+  }
 }
 
 export function revokeTalkToUsPushBeforeSignOut(uid) {

@@ -13,6 +13,7 @@ import {
   loadTalkToUsNotifications,
   refreshTalkToUsDeviceRegistration,
   refreshTalkToUsPushRegistration,
+  retryTalkToUsPushReceipts,
   subscribeTalkToUsPush,
 } from "./pushRegistration";
 
@@ -60,6 +61,7 @@ export default function TalkToUsPushCoordinator() {
       return undefined;
     }
     const refresh = (token) => {
+      if (deviceEnrolled) void retryTalkToUsPushReceipts().catch(() => {});
       const result = deviceEnrolled
         ? refreshTalkToUsDeviceRegistration(token)
         : refreshTalkToUsPushRegistration(uid, token);

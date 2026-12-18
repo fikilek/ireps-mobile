@@ -8,6 +8,7 @@ import {
   TALK_TO_US_PUSH_TASK,
 } from "./devicePushPolicy.mjs";
 import {
+  acknowledgeTalkToUsDevicePush,
   getRecordedTalkToUsPushSession,
   isTalkToUsDevicePush,
   isTalkToUsPushEnabled,
@@ -20,8 +21,10 @@ if (isTalkToUsDevicePush && !TaskManager.isTaskDefined(TALK_TO_US_PUSH_TASK)) {
   TaskManager.defineTask(TALK_TO_US_PUSH_TASK, async ({ data, error }) => {
     if (error) return;
     const enquiryId = readTalkToUsDeviceMessage(data);
-    if (!enquiryId || !isTalkToUsPushEnabled() || !isTalkToUsReceiverOptedIn()) return;
+    if (!enquiryId || !isTalkToUsPushEnabled()) return;
+    const receipt = acknowledgeTalkToUsDevicePush(enquiryId, data.data.receiptProof).catch(() => {});
     try {
+      if (!isTalkToUsReceiverOptedIn()) return;
       const notifications = await loadTalkToUsNotifications();
       if (!notifications) return;
       const permission = await notifications.getPermissionsAsync();
@@ -50,7 +53,9 @@ if (isTalkToUsDevicePush && !TaskManager.isTaskDefined(TALK_TO_US_PUSH_TASK)) {
         trigger: { channelId: TALK_TO_US_PUSH_CHANNEL },
       });
     } catch {
-      // Leave notification delivery silent if permission, authentication or presentation fails.
+      // Leave notification display silent if permission, authentication or presentation fails.
+    } finally {
+      await receipt;
     }
   });
 }
