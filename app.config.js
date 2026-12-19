@@ -58,13 +58,16 @@ const firestoreProjects = {
   test: "ireps-test",
   live: "ireps-5c3e9",
 };
-const deviceConfirmationHosts = { dev: "ireps2.web.app", test: "ireps-test.web.app" };
+const deviceConfirmationHosts = { dev: "ireps2.web.app", test: "ireps-test.web.app", live: "ireps-5c3e9.web.app" };
 const deviceConfirmationHost = deviceConfirmationHosts[APP_ENV];
 const androidFirebasePath = `./firebase/android/${APP_ENV}.json`;
 const talkToUsPushConfigured = Boolean(
   firestoreProjects[APP_ENV] && existsSync(androidFirebasePath),
 );
 
+if (deviceConfirmationHost && !talkToUsPushConfigured) {
+  throw new Error("[app.config.js] Missing Android Firebase configuration for " + APP_ENV);
+}
 if (talkToUsPushConfigured) {
   const firebase = JSON.parse(readFileSync(androidFirebasePath, "utf8"));
   const matchesPackage = firebase.client?.some(
@@ -95,9 +98,7 @@ export default {
       ...(talkToUsPushConfigured
         ? {
             googleServicesFile: androidFirebasePath,
-            runtimeVersion: deviceConfirmationHost
-              ? "sdk54-android-sms-confirmation-v3"
-              : "sdk54-android-talk-to-us-push-v1",
+            runtimeVersion: "sdk54-android-sms-confirmation-v3",
           }
         : {}),
       adaptiveIcon: {

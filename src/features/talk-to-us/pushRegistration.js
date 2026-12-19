@@ -33,7 +33,7 @@ export const isTalkToUsPushAvailable =
   hasTalkToUsPushConfiguration &&
   Constants.expoConfig?.extra?.talkToUsPushReleased === true;
 
-export const isTalkToUsDevicePush = isTalkToUsPushAvailable && ["ireps2", "ireps-test"].includes(firebaseProjectId);
+export const isTalkToUsDevicePush = isTalkToUsPushAvailable && ["ireps2", "ireps-test", "ireps-5c3e9"].includes(firebaseProjectId);
 
 function deviceKey() {
   const key = preferences.getString(deviceKeyName);
